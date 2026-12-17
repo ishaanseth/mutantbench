@@ -1,0 +1,17 @@
+[
+  {"name": "run_date", "type": "DATE", "mode": "REQUIRED"},
+  {"name": "call_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "run_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "task_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "model", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "mode", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "purpose", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "status", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "prompt_tokens", "type": "INT64", "mode": "REQUIRED"},
+  {"name": "cached_tokens", "type": "INT64", "mode": "REQUIRED"},
+  {"name": "candidates_tokens", "type": "INT64", "mode": "REQUIRED"},
+  {"name": "thoughts_tokens", "type": "INT64", "mode": "REQUIRED"},
+  {"name": "cost_usd", "type": "FLOAT64", "mode": "REQUIRED"},
+  {"name": "uncached_cost_usd", "type": "FLOAT64", "mode": "REQUIRED"},
+  {"name": "created_at_utc", "type": "TIMESTAMP", "mode": "REQUIRED"}
+]

@@ -1,0 +1,23 @@
+name: Monthly Refresh
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh-flash-lite-batch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.11"
+      - run: uv sync --frozen
+      - name: Check budget and decommission status
+        run: |
+          uv run mb budget status
+          uv run mb infra decommission --dry-run

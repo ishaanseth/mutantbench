@@ -1,0 +1,24 @@
+gemini:
+  pool_total_usd: 70.0
+  mutantbench_cap_usd: 30.0
+  pit_alpha_cap_usd: 30.0
+  reserve_usd: 10.0
+  dev_live_cap_usd: 3.0
+  pilot_max_tasks_per_model: 20
+  pilot_output_safety_factor: 1.2
+  pilot_live_cutoff_utc: "2027-01-12T00:00:00Z"
+
+gcp:
+  pool_total_usd: 300.0
+  mutantbench_target_usd: 100.0
+  pit_alpha_target_usd: 150.0
+  reserve_usd: 50.0
+  killswitch_stage1_usd: 50.0
+  killswitch_stage1_ratio: 0.50
+  killswitch_stage2_usd: 75.0
+  killswitch_stage2_ratio: 0.75
+  credit_start_date: "2026-12-16"
+  credit_expiry_date: "2027-03-18"
+  decommission_deadline: "2027-03-11"
+  region: "us-central1"
+  billing_mode: "active_direct"

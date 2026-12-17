@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (gitignored) and populate with your project & billing IDs.
+project_id            = "mutantbench-prod"
+project_number        = "123456789012"
+billing_account_id    = "000000-000000-000000"
+region                = "us-central1"
+zone                  = "us-central1-a"
+github_repo           = "ishaanseth/mutantbench"
+gcp_budget_target_usd = 100
+worker_machine_type   = "c2d-highcpu-8"
+worker_target_size    = 0

@@ -1,0 +1,63 @@
+contamination:
+  cutoff_date: "2026-12-01"
+  pre_cutoff_before: "2024-01-31"
+  notes: "Conservative post-cutoff boundary across panel because Gemini 4 (GA Nov 2026) cutoffs are unannounced."
+
+flash_lite_fallback_chain:
+  - "gemini-2.5-flash-lite"
+  - "gemini-3.1-flash-lite"
+  - "gemini-3.5-flash-lite"
+
+panel:
+  gemini-2.5-flash-lite:
+    published_cutoff: "2025-01-31"
+    samples_k: 3
+    variants: 700
+    splits: ["P", "C", "O"]
+    thinking_budget: 0
+    max_output_tokens: 2048
+
+  gemini-3.1-flash-lite:
+    published_cutoff: "2025-01-31"
+    samples_k: 3
+    variants: 700
+    splits: ["P", "C", "O"]
+    thinking_budget: 512
+    thinking_level: "low"
+    max_output_tokens: 3072
+
+  gemini-3.8-flash:
+    published_cutoff: "2026-03-31"
+    samples_k: 1
+    variants: 700
+    splits: ["P", "C", "O"]
+    thinking_budget: 1024
+    max_output_tokens: 4096
+
+  gemini-4-hydrogen:
+    published_cutoff: null
+    ga_date: "2026-11-10"
+    samples_k: 1
+    variants: 500
+    splits: ["P", "C"]
+    thinking_budget: 1024
+    max_output_tokens: 4096
+
+  gemini-4-neon:
+    published_cutoff: null
+    ga_date: "2026-11-10"
+    samples_k: 1
+    variants: 150
+    splits: ["P_stratified"]
+    thinking_budget: 2048
+    max_output_tokens: 6144
+
+  gemini-4-carbon:
+    published_cutoff: null
+    ga_date: "2026-11-18"
+    samples_k: 1
+    variants: 50
+    splits: ["P_spotcheck"]
+    thinking_budget: 2048
+    max_output_tokens: 6144
+    optional: true

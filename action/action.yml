@@ -1,0 +1,43 @@
+name: "MutantBench Eval Action"
+description: "Score LLM-written unit tests by function-scoped mutation kill rate on your own repository."
+inputs:
+  package-path:
+    description: "Path to Python package root."
+    required: true
+  module-relpath:
+    description: "Relative path to target Python module."
+    required: true
+  function-name:
+    description: "Name of target function to test and mutate."
+    required: true
+  gemini-api-key:
+    description: "User-supplied Gemini API key (never billed to MutantBench credits)."
+    required: false
+    default: ""
+  offline:
+    description: "Run offline deterministic stub instead of live Gemini API."
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - uses: astral-sh/setup-uv@v4
+      with:
+        python-version: "3.11"
+    - name: Install MutantBench
+      shell: bash
+      run: uv pip install --system "${{ github.action_path }}/.."
+    - name: Run MutantBench slice
+      shell: bash
+      env:
+        GEMINI_API_KEY: ${{ inputs.gemini-api-key }}
+      run: |
+        MODE_FLAG="--offline"
+        if [ "${{ inputs.offline }}" = "false" ]; then
+          MODE_FLAG="--live"
+        fi
+        mb slice "${MODE_FLAG}" \
+          --package-dir "${{ inputs.package-path }}" \
+          --module-relpath "${{ inputs.module-relpath }}" \
+          --function-name "${{ inputs.function-name }}"

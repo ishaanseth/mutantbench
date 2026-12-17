@@ -1,0 +1,17 @@
+run_name: "full_v1"
+mode: "batch"
+purpose: "bulk"
+seed: 42
+dataset_version: "v1"
+splits:
+  P: 400
+  C: 100
+  O: 200
+max_mutants_per_function: 40
+fallback_max_mutants_per_function: 25
+sandbox:
+  runtime: "runsc"
+  memory: "2g"
+  cpus: "1"
+  pids_limit: 256
+  per_mutant_timeout_seconds: 15

@@ -1,0 +1,74 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mutantbench"
+version = "0.1.0"
+description = "Contamination-controlled benchmark grading LLM-written unit tests by function-scoped mutation kill rate."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Ishaan Seth" }]
+requires-python = ">=3.11"
+dependencies = [
+    "coverage>=7.5.0",
+    "google-genai>=1.0.0",
+    "httpx>=0.27.0",
+    "libcst>=1.4.0",
+    "pydantic>=2.7.0",
+    "pytest>=8.2.0",
+    "pytest-timeout>=2.3.0",
+    "pyyaml>=6.0.1",
+    "typer>=0.12.0",
+]
+
+[project.optional-dependencies]
+gcp = [
+    "google-cloud-bigquery>=3.25.0",
+    "google-cloud-billing>=1.14.0",
+    "google-cloud-pubsub>=2.23.0",
+    "google-cloud-storage>=2.18.0",
+]
+analysis = [
+    "lightgbm>=4.5.0",
+    "numpy>=1.26.0",
+    "pyarrow>=17.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "functions-framework>=3.8.0",
+    "pyright>=1.1.380",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+mb = "mutantbench.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mutantbench"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "infra/functions/killswitch"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+include = ["src", "tests", "infra/functions/killswitch"]
+exclude = ["**/__pycache__", ".venv", "tests/fixtures"]
+extraPaths = ["src", "infra/functions/killswitch"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "infra/functions/killswitch"]
+pythonpath = ["src", "infra/functions/killswitch"]
+markers = [
+    "docker: integration tests requiring a live Docker daemon",
+    "live_llm: tests that invoke live Gemini API endpoints (requires GEMINI_API_KEY)",
+]

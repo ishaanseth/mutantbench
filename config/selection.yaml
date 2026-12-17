@@ -1,0 +1,26 @@
+package_selection:
+  min_packages_post_cutoff: 25
+  max_packages_post_cutoff: 30
+  min_packages_pre_cutoff: 8
+  max_packages_pre_cutoff: 10
+  bq_download_window_days: 7
+  bq_max_bytes_billed: 50000000000
+  supported_python_versions: ["3.11", "3.12"]
+
+function_filter:
+  min_loc: 5
+  max_loc: 80
+  min_cyclomatic_complexity: 3
+  min_reference_line_coverage: 0.60
+  min_mutants: 10
+  max_mutants: 40
+  fallback_max_mutants: 25
+  max_tasks_per_package: 20
+  forbidden_calls:
+    - "open"
+    - "socket"
+    - "subprocess"
+    - "requests"
+    - "httpx"
+    - "os.environ"
+    - "time.sleep"

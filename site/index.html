@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MutantBench Leaderboard</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #111; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { border-bottom: 1px solid #ddd; padding: 0.6rem; text-align: left; }
+    th { background: #f6f8fa; }
+    .meta { color: #555; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>MutantBench Leaderboard</h1>
+  <p class="meta">Contamination-controlled mutation kill rate benchmark for LLM-written Python unit tests (post-cutoff >= 2026-12-01).</p>
+  <table id="leaderboard">
+    <thead>
+      <tr>
+        <th>Model</th>
+        <th>Kill Rate (95% CI)</th>
+        <th>Line Coverage</th>
+        <th>Validity Rate</th>
+        <th>Contamination DiD</th>
+        <th>Cost / 100 Tasks</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <script src="app.js"></script>
+</body>
+</html>
