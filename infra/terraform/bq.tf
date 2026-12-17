@@ -26,6 +26,7 @@ resource "google_bigquery_table" "tables" {
   dataset_id = google_bigquery_dataset.mutantbench.dataset_id
   table_id   = each.value
   labels     = local.common_labels
+  schema     = file("${path.module}/../../src/mutantbench/store/schemas/${each.value}.json")
 
   time_partitioning {
     type  = "DAY"

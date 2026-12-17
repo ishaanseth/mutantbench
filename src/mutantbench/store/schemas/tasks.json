@@ -1,0 +1,13 @@
+[
+  {"name": "run_date", "type": "DATE", "mode": "REQUIRED"},
+  {"name": "task_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "package", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "version", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "split", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "module_relpath", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "function_name", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "loc", "type": "INT64", "mode": "REQUIRED"},
+  {"name": "cyclomatic_complexity", "type": "INT64", "mode": "REQUIRED"},
+  {"name": "reference_line_coverage", "type": "FLOAT64", "mode": "REQUIRED"},
+  {"name": "mutants_sampled", "type": "INT64", "mode": "REQUIRED"}
+]

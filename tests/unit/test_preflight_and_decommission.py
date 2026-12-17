@@ -13,6 +13,7 @@ from mutantbench.infra.decommission import (
 )
 from mutantbench.infra.preflight import parse_quota_payloads
 from mutantbench.infra.teardown import build_teardown_commands
+from mutantbench.store.bq import load_table_schema
 
 
 def _region_payload(cpus: int, preemptible: int, c2d: int) -> dict[str, object]:
@@ -86,3 +87,34 @@ def test_teardown_commands_cover_mig_instances_disks_and_cloud_run() -> None:
     assert "instance-groups managed resize" in joined
     assert "labels.app=mutantbench" in joined
     assert "run jobs executions list" in joined
+
+
+def test_measured_project_quota_selects_8_vcpu_spot_with_headroom() -> None:
+    snap = parse_quota_payloads(
+        _region_payload(cpus=200, preemptible=0, c2d=100),
+        _project_payload(all_regions=12),
+    )
+    assert snap.usable_vcpu == 12
+    assert snap.pool_plan.tier_name == "tier_8_vcpu"
+    assert snap.pool_plan.instance_count == 1
+    assert snap.pool_plan.machine_type == "c2d-highcpu-8"
+    assert snap.pool_plan.max_mutants_per_function == 40
+
+
+def test_all_8_bigquery_schemas_define_partition_and_cluster_fields() -> None:
+    all_tables = (
+        "packages",
+        "tasks",
+        "task_variants",
+        "mutants",
+        "generations",
+        "executions",
+        "mutant_results",
+        "llm_ledger",
+    )
+    clustered = {"generations", "executions", "mutant_results", "llm_ledger"}
+    for tbl in all_tables:
+        cols = {c["name"]: c["type"] for c in load_table_schema(tbl)}
+        assert cols.get("run_date") == "DATE", f"{tbl} missing DATE run_date"
+        if tbl in clustered:
+            assert cols.get("model") == "STRING", f"{tbl} missing STRING model"

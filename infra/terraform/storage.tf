@@ -20,11 +20,21 @@ resource "google_storage_bucket" "artifacts" {
 }
 
 resource "google_artifact_registry_repository" "containers" {
-  location      = var.region
-  repository_id = "mutantbench"
-  format        = "DOCKER"
-  description   = "MutantBench base and layered package environment images."
-  labels        = local.common_labels
+  location               = var.region
+  repository_id          = "mutantbench"
+  format                 = "DOCKER"
+  description            = "MutantBench base and layered package environment images."
+  labels                 = local.common_labels
+  cleanup_policy_dry_run = false
+
+  cleanup_policies {
+    id     = "delete-old-images"
+    action = "DELETE"
+    condition {
+      tag_state  = "ANY"
+      older_than = "604800s"
+    }
+  }
 
   cleanup_policies {
     id     = "keep-latest-three"

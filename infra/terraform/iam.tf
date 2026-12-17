@@ -1,21 +1,25 @@
 resource "google_service_account" "miner" {
   account_id   = "mb-miner"
   display_name = "MutantBench Package Miner"
+  depends_on   = [google_project_service.apis]
 }
 
 resource "google_service_account" "generator" {
   account_id   = "mb-generator"
   display_name = "MutantBench Gemini Generator"
+  depends_on   = [google_project_service.apis]
 }
 
 resource "google_service_account" "worker" {
   account_id   = "mb-worker"
   display_name = "MutantBench Sandboxed Execution Worker"
+  depends_on   = [google_project_service.apis]
 }
 
 resource "google_service_account" "killswitch" {
   account_id   = "mb-killswitch"
   display_name = "MutantBench Budget Kill Switch"
+  depends_on   = [google_project_service.apis]
 }
 
 # Only mb-generator can access the Gemini API key secret; workers never hold it.
@@ -37,11 +41,13 @@ resource "google_pubsub_subscription_iam_member" "worker_subscriber" {
   member       = "serviceAccount:${google_service_account.worker.email}"
 }
 
-# Kill switch permissions: compute, Cloud Run, Scheduler, GCS lock, and Billing unlink.
+# Kill switch permissions: compute, Cloud Run, Eventarc, Scheduler, GCS lock, and Billing unlink.
 resource "google_project_iam_member" "killswitch_roles" {
   for_each = toset([
     "roles/compute.instanceAdmin.v1",
     "roles/run.admin",
+    "roles/run.invoker",
+    "roles/eventarc.eventReceiver",
     "roles/cloudscheduler.admin",
     "roles/storage.objectAdmin",
     "roles/billing.projectManager",

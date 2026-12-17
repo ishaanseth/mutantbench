@@ -9,6 +9,13 @@ models:
   - "gemini-3.8-flash"
   - "gemini-4-hydrogen"
   - "gemini-4-neon"
+worker_pool:
+  usable_vcpu: 12
+  tier_name: "tier_8_vcpu"
+  backend: "spot_vm"
+  instance_count: 1
+  machine_type: "c2d-highcpu-8"
+  max_mutants_per_function: 40
 sandbox:
   runtime: "runsc"
   memory: "2g"

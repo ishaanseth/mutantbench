@@ -1,0 +1,11 @@
+[
+  {"name": "run_date", "type": "DATE", "mode": "REQUIRED"},
+  {"name": "generation_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "task_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "variant_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "model", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "sample_idx", "type": "INT64", "mode": "REQUIRED"},
+  {"name": "mode", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "gcs_suite_uri", "type": "STRING", "mode": "NULLABLE"},
+  {"name": "cost_usd", "type": "FLOAT64", "mode": "REQUIRED"}
+]

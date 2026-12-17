@@ -1,0 +1,14 @@
+[
+  {"name": "run_date", "type": "DATE", "mode": "REQUIRED"},
+  {"name": "execution_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "generation_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "task_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "model", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "valid", "type": "BOOL", "mode": "REQUIRED"},
+  {"name": "validity_failure", "type": "STRING", "mode": "NULLABLE"},
+  {"name": "line_coverage", "type": "FLOAT64", "mode": "REQUIRED"},
+  {"name": "branch_coverage", "type": "FLOAT64", "mode": "REQUIRED"},
+  {"name": "raw_kill_rate", "type": "FLOAT64", "mode": "REQUIRED"},
+  {"name": "killable_kill_rate", "type": "FLOAT64", "mode": "REQUIRED"},
+  {"name": "sandbox_startup_ms", "type": "INT64", "mode": "NULLABLE"}
+]

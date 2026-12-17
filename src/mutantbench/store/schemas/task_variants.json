@@ -1,0 +1,8 @@
+[
+  {"name": "run_date", "type": "DATE", "mode": "REQUIRED"},
+  {"name": "variant_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "task_id", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "split", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "obfuscated", "type": "BOOL", "mode": "REQUIRED"},
+  {"name": "obfuscated_function", "type": "STRING", "mode": "NULLABLE"}
+]
