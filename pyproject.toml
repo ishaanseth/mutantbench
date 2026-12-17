@@ -60,6 +60,8 @@ ignore = ["B008"]
 
 [tool.pyright]
 pythonVersion = "3.11"
+venvPath = "."
+venv = ".venv"
 typeCheckingMode = "standard"
 include = ["src", "tests", "infra/functions/killswitch"]
 exclude = ["**/__pycache__", ".venv", "tests/fixtures"]
@@ -67,6 +69,7 @@ extraPaths = ["src", "infra/functions/killswitch"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "infra/functions/killswitch"]
+norecursedirs = ["tests/fixtures", ".venv", ".git"]
 pythonpath = ["src", "infra/functions/killswitch"]
 markers = [
     "docker: integration tests requiring a live Docker daemon",

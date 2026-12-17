@@ -22,10 +22,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-try:
-    import functions_framework  # type: ignore[import-untyped]
-except ImportError:  # pragma: no cover - optional in stripped unit environments
-    functions_framework = None  # type: ignore[assignment]
+import functions_framework
 
 logger = logging.getLogger("mutantbench.killswitch")
 logging.basicConfig(level=logging.INFO)
@@ -242,8 +239,7 @@ def process_budget_notification(
     return KillSwitchResult(stage_triggered=stage, dry_run=False, actions_taken=taken)
 
 
-def handle_budget_event(cloud_event: Any) -> KillSwitchResult:
-    """CloudEvent entrypoint wired to Pub/Sub topic `budget-alerts`."""
+def _dispatch_budget_event(cloud_event: Any) -> KillSwitchResult:
     raw_data = cloud_event.data["message"]["data"]
     notification = decode_budget_message(raw_data)
     project_id = os.environ["GCP_PROJECT_ID"]
@@ -262,5 +258,7 @@ def handle_budget_event(cloud_event: Any) -> KillSwitchResult:
     )
 
 
-if functions_framework is not None:
-    handle_budget_event = functions_framework.cloud_event(handle_budget_event)
+@functions_framework.cloud_event
+def handle_budget_event(cloud_event: Any) -> None:
+    """CloudEvent entrypoint wired to Pub/Sub topic `budget-alerts`."""
+    _dispatch_budget_event(cloud_event)
