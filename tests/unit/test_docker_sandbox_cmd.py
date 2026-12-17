@@ -1,14 +1,21 @@
-"""Unit tests for hardened Docker sandbox CLI arguments and limits."""
+"""Unit tests for hardened Docker sandbox CLI arguments, mount safety, and execution paths."""
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
+from unittest.mock import patch
 
+from mutantbench.config import default_repo_root
 from mutantbench.sandbox.limits import SandboxLimits
 from mutantbench.sandbox.runner import DockerSandboxRunner
 
+TOY_PKG = default_repo_root() / "tests" / "fixtures" / "toy_pkg"
 
-def test_docker_sandbox_command_enforces_gvisor_network_none_and_limits(tmp_path: Path) -> None:
+
+def test_docker_sandbox_command_uses_safe_bind_mount_and_tmpfs_mode_1777(tmp_path: Path) -> None:
+    spaced_dir = tmp_path / "API Credit" / "work dir"
+    spaced_dir.mkdir(parents=True)
     runner = DockerSandboxRunner(
         image="mb-runner-base:latest",
         limits=SandboxLimits(
@@ -21,7 +28,7 @@ def test_docker_sandbox_command_enforces_gvisor_network_none_and_limits(tmp_path
         ),
     )
     cmd = runner.build_docker_command(
-        host_work_dir=tmp_path,
+        host_work_dir=spaced_dir,
         container_cmd=["python", "-m", "pytest", "-q"],
         container_name="mb-test-1",
     )
@@ -31,4 +38,48 @@ def test_docker_sandbox_command_enforces_gvisor_network_none_and_limits(tmp_path
     assert "--memory=2g" in cmd
     assert "--cpus=1" in cmd
     assert "--pids-limit=256" in cmd
-    assert any(arg.endswith(":/work:ro") for arg in cmd)
+    assert "/tmp:rw,nosuid,nodev,mode=1777,size=256m" in cmd
+    assert "--mount" in cmd
+    mount_val = cmd[cmd.index("--mount") + 1]
+    assert mount_val.startswith("type=bind,src=")
+    assert mount_val.endswith(",dst=/work,ro")
+    assert "API Credit" in mount_val
+
+
+def test_docker_runner_extracts_coverage_marker_and_kills_on_timeout() -> None:
+    runner = DockerSandboxRunner(
+        image="mb-runner-base:ci",
+        limits=SandboxLimits(runtime="runc", timeout_seconds=5),
+    )
+    fake_stdout = '1 passed\n---MB_COV_START---\n{"files": {}}\n'
+    completed = subprocess.CompletedProcess(
+        args=["docker"], returncode=0, stdout=fake_stdout, stderr=""
+    )
+    with patch("mutantbench.sandbox.runner.subprocess.run", return_value=completed):
+        res = runner.run_pytest(
+            package_dir=TOY_PKG,
+            test_code="def test_ok(): assert True\n",
+            collect_coverage=True,
+        )
+    assert res.returncode == 0
+    assert res.timed_out is False
+    assert res.coverage_json == '{"files": {}}'
+
+    # Timeout path invokes `docker kill <container_name>`
+    calls: list[list[str]] = []
+
+    def _side_effect(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd[:2] == ["docker", "run"]:
+            raise subprocess.TimeoutExpired(cmd=cmd, timeout=5)
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    with patch("mutantbench.sandbox.runner.subprocess.run", side_effect=_side_effect):
+        res_to = runner.run_pytest(
+            package_dir=TOY_PKG,
+            test_code="def test_slow(): pass\n",
+            timeout_seconds=1,
+        )
+    assert res_to.timed_out is True
+    assert res_to.returncode == 124
+    assert any(c[:2] == ["docker", "kill"] for c in calls)

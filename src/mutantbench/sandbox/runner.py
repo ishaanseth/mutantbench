@@ -39,6 +39,37 @@ class SandboxRunner(Protocol):
     ) -> SandboxRunResult: ...
 
 
+def is_docker_daemon_available(timeout_seconds: int = 5) -> bool:
+    """Return True if the Docker CLI can reach a running Docker daemon."""
+    if shutil.which("docker") is None:
+        return False
+    try:
+        proc = subprocess.run(
+            ["docker", "info", "--format", "{{.ServerVersion}}"],
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+        )
+        return proc.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def _ensure_world_readable(root: Path) -> None:
+    """Ensure read-only bind-mounted temp workspace is readable by non-root uid 10001 on Linux."""
+    try:
+        os.chmod(root, 0o755)
+        for dirpath, dirnames, filenames in os.walk(root):
+            base = Path(dirpath)
+            for d in dirnames:
+                os.chmod(base / d, 0o755)
+            for f in filenames:
+                os.chmod(base / f, 0o644)
+    except OSError:
+        pass
+
+
 def _prepare_workspace(
     work_dir: Path,
     *,
@@ -59,6 +90,7 @@ def _prepare_workspace(
 
     test_file = work_dir / "test_generated_mb.py"
     test_file.write_text(test_code, encoding="utf-8")
+    _ensure_world_readable(work_dir)
     return dest_pkg
 
 
@@ -91,7 +123,7 @@ class DockerSandboxRunner:
             "--network=none",
             "--read-only",
             "--tmpfs",
-            f"/tmp:rw,nosuid,size={self.limits.tmpfs_size}",
+            f"/tmp:rw,nosuid,nodev,mode=1777,size={self.limits.tmpfs_size}",
             f"--memory={self.limits.memory}",
             f"--cpus={self.limits.cpus}",
             f"--pids-limit={self.limits.pids_limit}",
@@ -99,8 +131,8 @@ class DockerSandboxRunner:
             "PYTHONDONTWRITEBYTECODE=1",
             "-e",
             "PYTHONPATH=/work/pkg",
-            "-v",
-            f"{host_work_dir.resolve()}:/work:ro",
+            "--mount",
+            f"type=bind,src={host_work_dir.resolve()},dst=/work,ro",
             "-w",
             "/tmp",
             self.image,

@@ -15,6 +15,8 @@ panel:
     variants: 700
     splits: ["P", "C", "O"]
     thinking_budget: 0
+    thinking_level: null
+    expected_thinking_tokens: 0
     max_output_tokens: 2048
 
   gemini-3.1-flash-lite:
@@ -22,16 +24,30 @@ panel:
     samples_k: 3
     variants: 700
     splits: ["P", "C", "O"]
-    thinking_budget: 512
+    thinking_budget: null
     thinking_level: "low"
+    expected_thinking_tokens: 512
     max_output_tokens: 3072
+
+  gemini-3.5-flash-lite:
+    published_cutoff: "2026-03-31"
+    fallback_only: true
+    samples_k: 3
+    variants: 700
+    splits: ["P", "C", "O"]
+    thinking_budget: null
+    thinking_level: "minimal"
+    expected_thinking_tokens: 256
+    max_output_tokens: 2048
 
   gemini-3.8-flash:
     published_cutoff: "2026-03-31"
     samples_k: 1
     variants: 700
     splits: ["P", "C", "O"]
-    thinking_budget: 1024
+    thinking_budget: null
+    thinking_level: "low"
+    expected_thinking_tokens: 1024
     max_output_tokens: 4096
 
   gemini-4-hydrogen:
@@ -40,7 +56,9 @@ panel:
     samples_k: 1
     variants: 500
     splits: ["P", "C"]
-    thinking_budget: 1024
+    thinking_budget: null
+    thinking_level: "low"
+    expected_thinking_tokens: 1024
     max_output_tokens: 4096
 
   gemini-4-neon:
@@ -49,7 +67,9 @@ panel:
     samples_k: 1
     variants: 150
     splits: ["P_stratified"]
-    thinking_budget: 2048
+    thinking_budget: null
+    thinking_level: "medium"
+    expected_thinking_tokens: 2048
     max_output_tokens: 6144
 
   gemini-4-carbon:
@@ -58,6 +78,8 @@ panel:
     samples_k: 1
     variants: 50
     splits: ["P_spotcheck"]
-    thinking_budget: 2048
+    thinking_budget: null
+    thinking_level: "medium"
+    expected_thinking_tokens: 2048
     max_output_tokens: 6144
     optional: true

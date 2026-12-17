@@ -69,11 +69,13 @@ class ContaminationConfig(BaseModel):
 class PanelModelSpec(BaseModel):
     published_cutoff: date | None = None
     ga_date: date | None = None
+    fallback_only: bool = False
     samples_k: int = 1
     variants: int = 100
     splits: list[str] = Field(default_factory=list)
     thinking_budget: int | None = None
     thinking_level: str | None = None
+    expected_thinking_tokens: int = 0
     max_output_tokens: int = 4096
     optional: bool = False
 

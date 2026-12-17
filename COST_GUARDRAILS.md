@@ -65,18 +65,20 @@ All model rates live in `config/pricing.yaml` with `effective_from` dates so sch
 | Pub/Sub, Scheduler, Secret Manager, Logging | ~$0–1 | ~$0–1 |
 | **Estimated Total** | **~$15–20** | **~$30–35 (with 25-mutant cap)** |
 
-**Billing budget alerts (on $100 target):** `25%`, `50%`, `75%`, `90%`, `100%` actual spend plus `100%` forecasted spend -> published to Pub/Sub topic `budget-alerts`.
+**Billing budget alerts (on $100 gross list target, `credit_types_treatment = "EXCLUDE_ALL_CREDITS"`):** `25%`, `50%`, `75%`, `90%`, `100%` actual spend plus `100%` forecasted spend -> published to Pub/Sub topic `budget-alerts`. Setting `EXCLUDE_ALL_CREDITS` in `infra/terraform/budget.tf` ensures GCP evaluates raw list spend *before* the $300 Welcome credit offsets it, so Stage 1 ($50) and Stage 2 ($75) fire well inside the $300 credit instead of after it is exhausted.
 
 ---
 
 ## 4. Automated Kill Switch
 
-Because GCP billing reports lag by several hours (up to ~24h), automated enforcement triggers early via a Cloud Run function subscribed to `budget-alerts`.
+Because GCP billing reports lag by several hours (up to ~24h), automated enforcement triggers early on **gross list spend** (`EXCLUDE_ALL_CREDITS`) via a Cloud Run function subscribed to `budget-alerts`. The `mb-killswitch` service account requires **both** project-level `roles/billing.projectManager` and billing-account-level `roles/billing.admin` (`google_billing_account_iam_member` in `infra/terraform/iam.tf`) so Stage 2 can call `projects.updateBillingInfo` (`billing_account_name=""`).
 
 | Stage | Trigger | Actions (Idempotent, Structured Logging) |
 |---|---|---|
 | **Stage 1 (Soft Stop)** | **50% actual ($50)** | 1. Resize worker MIG to `0`.<br>2. Delete all Compute Engine instances with label `app=mutantbench`.<br>3. Cancel all running Cloud Run Job executions.<br>4. Pause all Cloud Scheduler jobs.<br>5. Write lock sentinel `gs://<bucket>/control/LOCKED` (checked before start by every `mb` command and worker boot script). |
 | **Stage 2 (Hard Stop)** | **75% actual ($75)** | Unlink the project's billing account (`projects.updateBillingInfo` -> empty billing account). **Warning:** destructive to all running services in the project. |
+
+> **Optional native console spend/quota caps:** Alongside the Pub/Sub kill switch (which protects Compute Engine and BigQuery), optionally configure native GCP/AI Studio console caps for defense in depth: Cloud Run (`max-instances` + daily vCPU-second quota caps), Cloud Run functions (`max_instance_count = 1` + request quota caps), and Gemini API (AI Studio monthly spend cap with Prepay Auto-reload OFF).
 
 **Dry-run / integration test command (publish synthetic alert):**
 ```bash

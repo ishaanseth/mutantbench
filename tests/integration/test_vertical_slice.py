@@ -15,7 +15,11 @@ from mutantbench.mutate.engine import generate_mutants
 from mutantbench.mutate.sampling import sample_mutants
 from mutantbench.prompts.builder import extract_python_code
 from mutantbench.sandbox.limits import SandboxLimits
-from mutantbench.sandbox.runner import DockerSandboxRunner, LocalSubprocessSandboxRunner
+from mutantbench.sandbox.runner import (
+    DockerSandboxRunner,
+    LocalSubprocessSandboxRunner,
+    is_docker_daemon_available,
+)
 from mutantbench.select.static_filters import analyze_function
 
 TOY_PKG = default_repo_root() / "tests" / "fixtures" / "toy_pkg"
@@ -100,6 +104,8 @@ def test_vertical_slice_proves_strong_vs_weak_coverage_gap_and_mocking_rejection
 @pytest.mark.docker
 def test_docker_sandbox_runs_strong_suite_in_container() -> None:
     """Executed in CI (ubuntu-latest with runc) or locally when Docker daemon is running."""
+    if not is_docker_daemon_available():
+        pytest.skip("Docker daemon is not running on this host; verified via CI ubuntu-latest runc")
     image = os.environ.get("MB_RUNNER_IMAGE", "mb-runner-base:ci")
     runtime = os.environ.get("SANDBOX_RUNTIME", "runc")
     runner = DockerSandboxRunner(

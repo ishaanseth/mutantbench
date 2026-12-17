@@ -5,7 +5,8 @@ resource "google_billing_budget" "mutantbench" {
   display_name    = "mutantbench-budget"
 
   budget_filter {
-    projects = ["projects/${var.project_number}"]
+    projects               = ["projects/${var.project_number}"]
+    credit_types_treatment = "EXCLUDE_ALL_CREDITS"
   }
 
   amount {

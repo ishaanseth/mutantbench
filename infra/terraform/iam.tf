@@ -51,6 +51,13 @@ resource "google_project_iam_member" "killswitch_roles" {
   member  = "serviceAccount:${google_service_account.killswitch.email}"
 }
 
+# Billing-account-level role required alongside projectManager for updateProjectBillingInfo("").
+resource "google_billing_account_iam_member" "killswitch_billing_admin" {
+  billing_account_id = var.billing_account_id
+  role               = "roles/billing.admin"
+  member             = "serviceAccount:${google_service_account.killswitch.email}"
+}
+
 # GitHub Actions OIDC Workload Identity Federation (no long-lived SA JSON keys).
 resource "google_iam_workload_identity_pool" "github" {
   workload_identity_pool_id = "github-actions"

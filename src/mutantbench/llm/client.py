@@ -1,4 +1,4 @@
-"""Gemini API client with Flash-Lite smoke fallback, thinking-token accounting, and offline stub."""
+"""Gemini API client with strict 2.5/3.x/4 param hygiene, Flash-Lite fallback, and offline stub."""
 
 from __future__ import annotations
 
@@ -12,6 +12,65 @@ from mutantbench.config import BudgetsConfig, ModelsConfig, PricingConfig
 from mutantbench.llm.guard import BudgetGuard
 from mutantbench.llm.ledger import CallPurpose, SQLiteLedger
 from mutantbench.llm.pricing import compute_cost_usd
+
+FORBIDDEN_GEN3_GEN4_PARAMS = frozenset(
+    {"thinking_budget", "temperature", "top_p", "top_k", "candidate_count"}
+)
+MINIMAL_ALLOWED_MODELS = frozenset({"gemini-3.1-flash-lite", "gemini-3.5-flash-lite"})
+VALID_THINKING_LEVELS_STANDARD = frozenset({"low", "medium", "high"})
+VALID_THINKING_LEVELS_WITH_MINIMAL = frozenset({"minimal", "low", "medium", "high"})
+
+
+def is_gemini_3_or_4(model: str) -> bool:
+    return model.startswith(("gemini-3", "gemini-4"))
+
+
+def validate_model_generation_params(
+    model: str,
+    *,
+    thinking_budget: int | None = None,
+    thinking_level: str | None = None,
+    extra_params: dict[str, Any] | None = None,
+) -> tuple[int | None, str | None]:
+    """Validate model-specific thinking and sampling parameters before any live or batch call.
+
+    - Gemini 3.x and 4: NEVER accept `thinking_budget`, `temperature`, `top_p`, `top_k`, or
+      `candidate_count`. Use `thinking_level` only; `minimal` is allowed on `gemini-3.1-flash-lite`
+      and `gemini-3.5-flash-lite`, NOT on `gemini-3.8-flash` or Gemini 4.
+    - Gemini 2.5: uses `thinking_budget` (not `thinking_level`).
+    """
+    extras = extra_params or {}
+    if is_gemini_3_or_4(model):
+        if thinking_budget is not None:
+            raise ValueError(
+                f"Parameter 'thinking_budget' is forbidden on {model}; use 'thinking_level'."
+            )
+        for key in FORBIDDEN_GEN3_GEN4_PARAMS:
+            if extras.get(key) is not None:
+                raise ValueError(
+                    f"Parameter '{key}' must not be passed to Gemini 3.x/4 model '{model}'."
+                )
+        if thinking_level is not None:
+            normalized = thinking_level.strip().lower()
+            allowed = (
+                VALID_THINKING_LEVELS_WITH_MINIMAL
+                if model in MINIMAL_ALLOWED_MODELS
+                else VALID_THINKING_LEVELS_STANDARD
+            )
+            if normalized not in allowed:
+                raise ValueError(
+                    f"Invalid thinking_level='{thinking_level}' for '{model}'; "
+                    f"allowed values: {sorted(allowed)}."
+                )
+            return None, normalized
+        return None, None
+
+    # Gemini 2.5 family
+    if thinking_level is not None:
+        raise ValueError(
+            f"Parameter 'thinking_level' is unsupported on {model}; use 'thinking_budget'."
+        )
+    return thinking_budget, None
 
 
 @dataclass(frozen=True)
@@ -43,12 +102,13 @@ class GenAITransport(Protocol):
         model: str,
         contents: str,
         max_output_tokens: int,
-        thinking_budget: int | None,
+        thinking_budget: int | None = None,
+        thinking_level: str | None = None,
     ) -> TransportResponse: ...
 
 
 class GoogleGenAITransport:
-    """Live Google GenAI SDK transport."""
+    """Live Google GenAI SDK transport enforcing clean per-generation GenerateContentConfig."""
 
     def __init__(self, api_key: str | None = None) -> None:
         from google import genai
@@ -67,13 +127,24 @@ class GoogleGenAITransport:
         model: str,
         contents: str,
         max_output_tokens: int,
-        thinking_budget: int | None,
+        thinking_budget: int | None = None,
+        thinking_level: str | None = None,
     ) -> TransportResponse:
         from google.genai import types
 
+        eff_budget, eff_level = validate_model_generation_params(
+            model,
+            thinking_budget=thinking_budget,
+            thinking_level=thinking_level,
+        )
+        # Never pass temperature, top_p, top_k, or candidate_count to Gemini 3.x / 4.
         cfg_kwargs: dict[str, Any] = {"max_output_tokens": max_output_tokens}
-        if thinking_budget is not None:
-            cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=thinking_budget)
+        if eff_level is not None:
+            cfg_kwargs["thinking_config"] = types.ThinkingConfig(
+                thinking_level=types.ThinkingLevel(eff_level.upper())
+            )
+        elif eff_budget is not None:
+            cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=eff_budget)
         config = types.GenerateContentConfig(**cfg_kwargs)
         return self._client.models.generate_content(model=model, contents=contents, config=config)
 
@@ -119,6 +190,8 @@ class GeminiClient:
         purpose: CallPurpose = "dev",
         max_output_tokens: int | None = None,
         thinking_budget: int | None = None,
+        thinking_level: str | None = None,
+        extra_params: dict[str, Any] | None = None,
         at_utc: datetime | None = None,
         allow_repriced: bool = False,
         allow_dominated_fallback: bool = False,
@@ -128,10 +201,25 @@ class GeminiClient:
         eff_max_out = max_output_tokens or (
             panel_spec.max_output_tokens if panel_spec is not None else 2048
         )
-        eff_thinking = (
-            thinking_budget
-            if thinking_budget is not None
-            else (panel_spec.thinking_budget if panel_spec is not None else 0)
+
+        # Resolve defaults per model generation without leaking thinking_budget onto Gemini 3/4.
+        resolved_budget = thinking_budget
+        resolved_level = thinking_level
+        if resolved_budget is None and resolved_level is None and panel_spec is not None:
+            resolved_budget = panel_spec.thinking_budget
+            resolved_level = panel_spec.thinking_level
+        elif resolved_budget is None and resolved_level is None and not is_gemini_3_or_4(model):
+            resolved_budget = 0
+
+        eff_budget, eff_level = validate_model_generation_params(
+            model,
+            thinking_budget=resolved_budget,
+            thinking_level=resolved_level,
+            extra_params=extra_params,
+        )
+
+        est_thinking_tokens = (
+            panel_spec.expected_thinking_tokens if panel_spec is not None else (eff_budget or 0)
         )
         est_prompt_tokens = max(len(prompt) // 4, 1)
         est_cost = compute_cost_usd(
@@ -140,7 +228,7 @@ class GeminiClient:
             mode="live",
             prompt_tokens=est_prompt_tokens,
             candidates_tokens=eff_max_out,
-            thoughts_tokens=eff_thinking or 0,
+            thoughts_tokens=est_thinking_tokens,
             at_utc=ts,
             assume_zero_cache=True,
         )
@@ -171,7 +259,8 @@ class GeminiClient:
                 model=model,
                 contents=prompt,
                 max_output_tokens=eff_max_out,
-                thinking_budget=eff_thinking,
+                thinking_budget=eff_budget,
+                thinking_level=eff_level,
             )
         except Exception:
             self.ledger.mark_cancelled(call_id)
@@ -238,11 +327,13 @@ class GeminiClient:
         run_id: str = "smoke",
         at_utc: datetime | None = None,
     ) -> tuple[str, list[str]]:
-        """Smoke-test Flash-Lite fallback chain: 2.5 -> 3.1 -> 3.5 on 403/404 restrictions."""
+        """Smoke-test Flash-Lite fallback chain (2.5 -> 3.1 -> 3.5) with model-valid thinking."""
         chain = self.models_cfg.flash_lite_fallback_chain
         errors: list[str] = []
         for idx, candidate in enumerate(chain):
             allow_dominated = idx == len(chain) - 1 and candidate == "gemini-3.5-flash-lite"
+            # Let each model use its own valid thinking config from models.yaml
+            # (2.5 -> thinking_budget=0; 3.1 -> thinking_level="low"; 3.5 -> "minimal").
             try:
                 self.generate_live(
                     model=candidate,
@@ -251,7 +342,6 @@ class GeminiClient:
                     task_id=f"smoke-{candidate}",
                     purpose="smoke",
                     max_output_tokens=16,
-                    thinking_budget=0,
                     at_utc=at_utc,
                     allow_dominated_fallback=allow_dominated,
                 )

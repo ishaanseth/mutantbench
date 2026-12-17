@@ -62,18 +62,28 @@ def test_thinking_tokens_billed_at_output_rate_and_38_repricing() -> None:
         thoughts_tokens=1_000_000,
         at_utc=dec,
     )
-    # In Jan 2027, output doubles to $7.50/M => $15.00
+    # In Jan 2027, both input ($0.75->$1.50) and output ($3.75->$7.50) double
     cost_jan = compute_cost_usd(
         pricing,
         "gemini-3.8-flash",
         "live",
-        prompt_tokens=0,
+        prompt_tokens=1_000_000,
         candidates_tokens=1_000_000,
         thoughts_tokens=1_000_000,
         at_utc=jan,
     )
+    cost_jan_batch = compute_cost_usd(
+        pricing,
+        "gemini-3.8-flash",
+        "batch",
+        prompt_tokens=1_000_000,
+        candidates_tokens=1_000_000,
+        thoughts_tokens=0,
+        at_utc=jan,
+    )
     assert cost_dec == pytest.approx(7.50)
-    assert cost_jan == pytest.approx(15.00)
+    assert cost_jan == pytest.approx(16.50)  # $1.50 in + 2M * $7.50 out
+    assert cost_jan_batch == pytest.approx(4.50)  # $0.75 in + $3.75 out (2x Dec batch $2.25)
 
 
 def test_models_config_locks_post_cutoff_and_fallback_chain() -> None:

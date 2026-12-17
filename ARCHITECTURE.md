@@ -94,16 +94,16 @@ Batch JSONL files are emitted per `(model, split)` and sorted by `(package, task
 
 ## 7. Model Panel & Sampling
 
-Rates below are standard tier per 1M tokens as of 2026-12-17 (verify on [ai.google.dev/pricing](https://ai.google.dev/pricing)); Batch API is 50% off. Thinking tokens are billed at the output rate and logged from `thoughts_token_count`. Use `thinking_budget` where supported, otherwise `thinking_level=low`.
+Rates below are standard tier per 1M tokens as of 2026-12-17 (verify on [ai.google.dev/pricing](https://ai.google.dev/pricing)); Batch API is 50% off. Thinking tokens are billed at the output rate and logged from `thoughts_token_count`. Gemini 2.5 uses `thinking_budget`; Gemini 3.x and Gemini 4 use `thinking_level` only (never `thinking_budget`, `temperature`, `top_p`, `top_k`, or `candidate_count`; `minimal` is valid on Flash-Lite 3.1/3.5 only, not on `3.8-flash` or Gemini 4).
 
-| Model | Standard In / Out | Published Cutoff | Samples ($k$) | Variants | Thinking | `max_output_tokens` |
-|---|---:|---|---:|---|---:|---:|
-| `gemini-2.5-flash-lite` | $0.10 / $0.40 | `2025-01` | 3 | 700 (P+C+O) | budget `0` | 2048 |
-| `gemini-3.1-flash-lite` | $0.25 / $1.50 | `2025-01` | 3 | 700 (P+C+O) | low / ~512 | 3072 |
-| `gemini-3.8-flash` | $0.75 / $3.75 (doubles to $1.50 / $7.50 on 2027-01-01) | `2026-03` | 1 | 700 (P+C+O) | ~1024 | 4096 |
-| `gemini-4-hydrogen` | $1.50 / $7.50 | Unannounced (GA Nov 2026) | 1 | 500 (P+C, no O) | ~1024 | 4096 |
-| `gemini-4-neon` | $3.00 / $15.00 | Unannounced (GA Nov 2026) | 1 | 150 (stratified P) | ~2048 | 6144 |
-| `gemini-4-carbon` | $4.00 / $20.00 | Unannounced (GA Nov 2026) | 1 | 50 (spot-check, headroom only) | ~2048 | 6144 |
+| Model | Standard In / Out | Published Cutoff | Samples ($k$) | Variants | Thinking Config | `max_output_tokens` |
+|---|---:|---|---:|---|---|---:|
+| `gemini-2.5-flash-lite` | $0.10 / $0.40 | `2025-01` | 3 | 700 (P+C+O) | `thinking_budget=0` | 2048 |
+| `gemini-3.1-flash-lite` | $0.25 / $1.50 | `2025-01` | 3 | 700 (P+C+O) | `thinking_level="low"` | 3072 |
+| `gemini-3.8-flash` | $0.75 / $3.75 (doubles to $1.50 / $7.50 on 2027-01-01) | `2026-03` | 1 | 700 (P+C+O) | `thinking_level="low"` | 4096 |
+| `gemini-4-hydrogen` | $1.50 / $7.50 | Unannounced (GA Nov 2026) | 1 | 500 (P+C, no O) | `thinking_level="low"` | 4096 |
+| `gemini-4-neon` | $3.00 / $15.00 | Unannounced (GA Nov 2026) | 1 | 150 (stratified P) | `thinking_level="medium"` | 6144 |
+| `gemini-4-carbon` | $4.00 / $20.00 | Unannounced (GA Nov 2026) | 1 | 50 (spot-check, headroom only) | `thinking_level="medium"` | 6144 |
 
 *Flash-Lite smoke-test fallback:* Smoke-test `gemini-2.5-flash-lite` API access first (`mb smoke-model`), automatically falling back to `gemini-3.1-flash-lite` -> `gemini-3.5-flash-lite` ($0.30 / $2.50, `2026-03` cutoff) only if earlier tiers are access-restricted; direct bulk routing to `3.5-flash-lite` remains blocked by default as dominated.
 

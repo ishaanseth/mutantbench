@@ -186,7 +186,8 @@ def process_budget_notification(
 
     if stage == 0:
         logger.info(
-            "Budget within threshold: cost=%.2f budget=%.2f ratio=%.2f",
+            "Gross list spend (EXCLUDE_ALL_CREDITS) within threshold: cost=%.2f budget=%.2f "
+            "ratio=%.2f",
             notification.cost_amount,
             notification.budget_amount,
             notification.ratio,
@@ -197,6 +198,7 @@ def process_budget_notification(
     lock_payload = {
         "locked_at_utc": datetime.now(UTC).isoformat(),
         "budget_display_name": notification.budget_display_name,
+        "credit_types_treatment": "EXCLUDE_ALL_CREDITS",
         "cost_amount": notification.cost_amount,
         "budget_amount": notification.budget_amount,
         "stage": stage,
