@@ -8,6 +8,7 @@ from pathlib import Path
 
 import typer
 
+from mutantbench.analysis.pareto import analyze_executions_jsonl
 from mutantbench.config import (
     default_repo_root,
     load_budgets_config,
@@ -15,13 +16,17 @@ from mutantbench.config import (
     load_pricing_config,
     load_selection_config,
 )
+from mutantbench.discover.pypi import fetch_pypi_rss_candidates
 from mutantbench.discover.screening import SplitName, discover_packages
 from mutantbench.discover.snapshot import load_snapshot_manifest, snapshot_packages
 from mutantbench.envs.build import generate_cloudbuild_config
 from mutantbench.envs.lockgen import generate_lockfiles_for_snapshots
+from mutantbench.export.hf_dataset import export_dataset_release
+from mutantbench.export.leaderboard import export_leaderboard_from_analysis
 from mutantbench.grade.scoring import grade_suite
 from mutantbench.infra.decommission import evaluate_decommission_status
 from mutantbench.infra.preflight import parse_quota_payloads, run_gcloud_preflight
+from mutantbench.llm.batch import generate_batch_for_variants
 from mutantbench.llm.client import GeminiClient, OfflineStubClient, StubProfile
 from mutantbench.llm.guard import BudgetGuard
 from mutantbench.llm.ledger import SQLiteLedger
@@ -188,6 +193,9 @@ def run_vertical_slice(
     live: bool = typer.Option(
         False, "--live/--offline", help="Call live Gemini API (requires GEMINI_API_KEY) or offline."
     ),
+    model: str | None = typer.Option(
+        None, help="Optional model override for live slice (defaults to active Flash-Lite)."
+    ),
     sandbox: str = typer.Option(
         "subprocess", help="Sandbox backend: 'subprocess' (local dev) or 'docker'."
     ),
@@ -245,13 +253,17 @@ def run_vertical_slice(
             ledger=ledger,
             guard=guard,
         )
-        active_model, _ = client.resolve_flash_lite_model(run_id="slice-live")
+        if model:
+            active_model = model
+        else:
+            active_model, _ = client.resolve_flash_lite_model(run_id="slice-live")
+        purpose = "dev" if active_model.endswith("flash-lite") else "pilot"
         gen = client.generate_live(
             model=active_model,
             prompt=prompt.full_prompt,
             run_id="slice-live",
             task_id=prompt.task_id,
-            purpose="dev",
+            purpose=purpose,
             allow_dominated_fallback=(active_model == "gemini-3.5-flash-lite"),
         )
     else:
@@ -266,6 +278,10 @@ def run_vertical_slice(
         )
 
     test_code = extract_python_code(gen.text)
+    saved_suite_path = repo_root / "data" / "slices" / f"{gen.call_id}_test.py"
+    saved_suite_path.parent.mkdir(parents=True, exist_ok=True)
+    saved_suite_path.write_text(test_code, encoding="utf-8")
+
     runner: SandboxRunner = (
         DockerSandboxRunner(image=os.environ.get("MB_RUNNER_IMAGE", "mb-runner-base:latest"))
         if sandbox == "docker"
@@ -290,6 +306,7 @@ def run_vertical_slice(
                 "model": gen.model,
                 "call_id": gen.call_id,
                 "cost_usd": gen.cost_usd,
+                "saved_test_file": str(saved_suite_path),
                 "function": {
                     "name": metrics.name,
                     "loc": metrics.loc,
@@ -315,8 +332,11 @@ def run_vertical_slice(
 
 @app.command("discover")
 def cmd_discover(
-    candidates_file: Path = typer.Option(
-        ..., help="Newline-delimited or JSON list of candidate PyPI package names."
+    candidates_file: Path | None = typer.Option(
+        None, help="Newline-delimited or JSON list of candidate PyPI package names."
+    ),
+    from_pypi_rss: bool = typer.Option(
+        False, "--from-pypi-rss", help="Fetch newest PyPI package candidates from public RSS ($0)."
     ),
     output: Path = typer.Option(
         Path("data/manifests/packages_P.json"), help="Output package manifest JSON path."
@@ -329,17 +349,23 @@ def cmd_discover(
     selection = load_selection_config()
     split_val: SplitName = "C" if split.upper() == "C" else "P"
 
-    raw_text = candidates_file.read_text(encoding="utf-8").strip()
-    if raw_text.startswith("["):
-        parsed = json.loads(raw_text)
-        candidates = [
-            (str(item["package"]), int(item.get("downloads", 0)))
-            if isinstance(item, dict)
-            else (str(item), 0)
-            for item in parsed
-        ]
+    if from_pypi_rss:
+        candidates = fetch_pypi_rss_candidates()
+    elif candidates_file is not None:
+        raw_text = candidates_file.read_text(encoding="utf-8").strip()
+        if raw_text.startswith("["):
+            parsed = json.loads(raw_text)
+            candidates = [
+                (str(item["package"]), int(item.get("downloads", 0)))
+                if isinstance(item, dict)
+                else (str(item), 0)
+                for item in parsed
+            ]
+        else:
+            candidates = [(ln.strip(), 0) for ln in raw_text.splitlines() if ln.strip()]
     else:
-        candidates = [(ln.strip(), 0) for ln in raw_text.splitlines() if ln.strip()]
+        typer.echo("ERROR: Provide either --candidates-file or --from-pypi-rss.", err=True)
+        raise typer.Exit(code=1)
 
     found = discover_packages(
         candidates,
@@ -509,7 +535,7 @@ def cmd_pilot(
     ),
     max_tasks_per_model: int = typer.Option(20, help="Pilot tasks per model (R1 cap <= 20)."),
     models: str = typer.Option(
-        "gemini-2.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash,gemini-4-hydrogen,gemini-4-neon",
+        "gemini-3.1-flash-lite,gemini-3.8-flash,gemini-4-hydrogen,gemini-4-neon",
         help="Comma-separated model IDs.",
     ),
     ledger_path: Path | None = typer.Option(None, help="Path to SQLite ledger DB."),
@@ -644,6 +670,95 @@ def cmd_execute(
                 "stopped_reason": summary.stopped_reason,
                 "executions_jsonl": str(summary.executions_jsonl),
                 "mutant_results_jsonl": str(summary.mutant_results_jsonl),
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("generate")
+def cmd_generate(
+    variants_manifest: Path = typer.Option(..., help="task_variants.json from `mb variants`."),
+    snapshot_manifest: Path = typer.Option(..., help="snapshot_manifest.json from `mb snapshot`."),
+    model: str = typer.Option("gemini-3.1-flash-lite", help="Target Gemini model ID."),
+    split: str = typer.Option("P", help="Split filter: P | C | O | ALL."),
+    output_dir: Path = typer.Option(Path("data/batches"), help="Output dir for Batch JSONL."),
+    pilot_calibration: Path | None = typer.Option(
+        None, help="Optional pilot_calibration.json for p95 output token estimate."
+    ),
+    allow_repriced: bool = typer.Option(
+        False, "--allow-repriced", help="Override R3 repricing guard after 2027-01-01."
+    ),
+    ledger_path: Path | None = typer.Option(None, help="Path to SQLite ledger DB."),
+) -> None:
+    """Prepare a prefix-ordered, budget-guarded Batch API JSONL file for (model, split)."""
+    pricing = load_pricing_config()
+    models_cfg = load_models_config()
+    budgets = load_budgets_config()
+    ledger = SQLiteLedger(ledger_path or _default_ledger_path())
+    guard = BudgetGuard(pricing, budgets, ledger)
+
+    batch = generate_batch_for_variants(
+        variants_manifest,
+        snapshot_manifest,
+        output_dir,
+        model=model,
+        split=split,
+        guard=guard,
+        models_cfg=models_cfg,
+        pilot_calibration_path=pilot_calibration,
+        allow_repriced=allow_repriced,
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "model": batch.model,
+                "split": batch.split,
+                "jsonl_path": str(batch.jsonl_path),
+                "requests": batch.projection.n_requests,
+                "projected_usd": batch.projection.projected_usd,
+                "remaining_after_usd": batch.projection.remaining_after_usd,
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("analyze")
+def cmd_analyze(
+    executions_jsonl: Path = typer.Option(..., help="executions.jsonl from `mb execute`."),
+    output_report: Path = typer.Option(
+        Path("data/analysis/analysis_report.json"), help="Output analysis report JSON path."
+    ),
+) -> None:
+    """Compute package-clustered bootstrap 95% CIs, coverage gap, and Pareto frontier."""
+    report = analyze_executions_jsonl(executions_jsonl, output_report)
+    typer.echo(json.dumps(report, indent=2))
+
+
+@app.command("export")
+def cmd_export(
+    analysis_report: Path = typer.Option(..., help="analysis_report.json from `mb analyze`."),
+    variants_manifest: Path = typer.Option(..., help="task_variants.json from `mb variants`."),
+    executions_jsonl: Path = typer.Option(..., help="executions.jsonl from `mb execute`."),
+    site_dir: Path = typer.Option(Path("site"), help="Static GitHub Pages site directory."),
+    release_dir: Path = typer.Option(
+        Path("data/release"), help="Output directory for Hugging Face JSONL/Parquet release."
+    ),
+) -> None:
+    """Export static site/leaderboard.json and Hugging Face dataset release files."""
+    n_rows = export_leaderboard_from_analysis(analysis_report, site_dir / "leaderboard.json")
+    release_files = export_dataset_release(
+        variants_path=variants_manifest,
+        executions_jsonl_path=executions_jsonl,
+        release_dir=release_dir,
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "leaderboard_rows": n_rows,
+                "leaderboard_path": str(site_dir / "leaderboard.json"),
+                "release_files": release_files,
             },
             indent=2,
         )

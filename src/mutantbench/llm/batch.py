@@ -8,9 +8,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from mutantbench.config import ModelsConfig
+from mutantbench.discover.snapshot import load_snapshot_manifest
 from mutantbench.llm.client import validate_model_generation_params
 from mutantbench.llm.guard import BatchCostProjection, BudgetGuard
-from mutantbench.prompts.builder import BuiltPrompt
+from mutantbench.obfuscate.variants import load_task_variants
+from mutantbench.prompts.builder import BuiltPrompt, PromptSpec, build_prompt
+from mutantbench.select.static_filters import extract_public_signatures
 
 
 @dataclass(frozen=True)
@@ -116,4 +120,87 @@ def prepare_guarded_batch_jsonl(
         jsonl_path=output_path,
         ordered_task_ids=[p.task_id for p in ordered],
         projection=projection,
+    )
+
+
+def generate_batch_for_variants(
+    variants_path: Path,
+    snapshot_manifest_path: Path,
+    output_dir: Path,
+    *,
+    model: str,
+    split: str,
+    guard: BudgetGuard,
+    models_cfg: ModelsConfig,
+    pilot_calibration_path: Path | None = None,
+    at_utc: datetime | None = None,
+    allow_repriced: bool = False,
+    allow_dominated_fallback: bool = False,
+) -> PreparedBatch:
+    """Build a prefix-ordered, budget-guarded Batch JSONL file for a (model, split) sweep."""
+    variants = load_task_variants(variants_path)
+    if split.upper() != "ALL":
+        variants = [v for v in variants if v.split.upper() == split.upper()]
+    snaps = {
+        (s.name, s.version): Path(s.extracted_dir)
+        for s in load_snapshot_manifest(snapshot_manifest_path)
+    }
+
+    spec = models_cfg.panel.get(model)
+    max_out = spec.max_output_tokens if spec is not None else 4096
+    thinking_budget = spec.thinking_budget if spec is not None else None
+    thinking_level = spec.thinking_level if spec is not None else None
+
+    p95_out = (spec.expected_thinking_tokens + 1500) if spec is not None else 2000
+    if pilot_calibration_path is not None and pilot_calibration_path.is_file():
+        calib_rows = json.loads(pilot_calibration_path.read_text(encoding="utf-8"))
+        for row in calib_rows:
+            if row.get("model") == model and int(row.get("p95_output_tokens", 0)) > 0:
+                p95_out = int(row["p95_output_tokens"])
+                break
+
+    prompts: list[BuiltPrompt] = []
+    for v in variants:
+        pkg_root = snaps.get((v.package, v.version))
+        readme = ""
+        if pkg_root is not None:
+            for fname in ("README.md", "README.rst", "README.txt"):
+                p = pkg_root / fname
+                if p.is_file():
+                    readme = p.read_text(encoding="utf-8")[:6000]
+                    break
+        import_path = (
+            v.module_relpath.replace("\\", "/")
+            .removeprefix("src/")
+            .removesuffix(".py")
+            .replace("/", ".")
+        )
+        prompts.append(
+            build_prompt(
+                PromptSpec(
+                    package=v.package,
+                    task_id=v.variant_id,
+                    module_import_path=import_path,
+                    function_name=v.function_name,
+                    readme_excerpt=readme,
+                    public_signatures=extract_public_signatures(v.module_source),
+                    module_source=v.module_source,
+                )
+            )
+        )
+
+    out_path = output_dir / f"{model}_{split}_batch.jsonl"
+    return prepare_guarded_batch_jsonl(
+        prompts=prompts,
+        model=model,
+        split=split,
+        output_path=out_path,
+        guard=guard,
+        pilot_p95_output_tokens=p95_out,
+        max_output_tokens=max_out,
+        thinking_budget=thinking_budget,
+        thinking_level=thinking_level,
+        at_utc=at_utc,
+        allow_repriced=allow_repriced,
+        allow_dominated_fallback=allow_dominated_fallback,
     )

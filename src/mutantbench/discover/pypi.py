@@ -5,8 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
+from xml.etree import ElementTree
 
 import httpx
+
+DEFAULT_PYPI_RSS_FEEDS = (
+    "https://pypi.org/rss/packages.xml",
+    "https://pypi.org/rss/updates.xml",
+)
 
 
 @dataclass(frozen=True)
@@ -122,3 +128,49 @@ def fetch_pypi_metadata(
         resp = httpx.get(url, timeout=timeout_s)
     resp.raise_for_status()
     return parse_pypi_metadata(resp.json())
+
+
+def parse_pypi_rss_xml(xml_text: str) -> list[str]:
+    """Extract unique PyPI package names from PyPI RSS XML feeds."""
+    root = ElementTree.fromstring(xml_text)
+    names: list[str] = []
+    seen: set[str] = set()
+    for item in root.findall(".//item"):
+        link_el = item.find("link")
+        title_el = item.find("title")
+        pkg: str | None = None
+        if link_el is not None and link_el.text and "/project/" in link_el.text:
+            part = link_el.text.split("/project/", 1)[1].strip("/")
+            pkg = part.split("/")[0] if part else None
+        elif title_el is not None and title_el.text:
+            pkg = title_el.text.strip().split(" ")[0]
+        if pkg:
+            norm = pkg.lower()
+            if norm not in seen:
+                seen.add(norm)
+                names.append(pkg)
+    return names
+
+
+def fetch_pypi_rss_candidates(
+    feed_urls: tuple[str, ...] = DEFAULT_PYPI_RSS_FEEDS,
+    *,
+    http_client: httpx.Client | None = None,
+    timeout_s: float = 15.0,
+) -> list[tuple[str, int]]:
+    """Fetch newest PyPI package candidates from public RSS feeds ($0, no BigQuery needed)."""
+    seen: set[str] = set()
+    candidates: list[tuple[str, int]] = []
+    for url in feed_urls:
+        resp = (
+            http_client.get(url, timeout=timeout_s)
+            if http_client is not None
+            else httpx.get(url, timeout=timeout_s, follow_redirects=True)
+        )
+        resp.raise_for_status()
+        for pkg in parse_pypi_rss_xml(resp.text):
+            key = pkg.lower()
+            if key not in seen:
+                seen.add(key)
+                candidates.append((pkg, 0))
+    return candidates

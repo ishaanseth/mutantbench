@@ -4,7 +4,6 @@ contamination:
   notes: "Conservative post-cutoff boundary across panel because Gemini 4 (GA Nov 2026) cutoffs are unannounced."
 
 flash_lite_fallback_chain:
-  - "gemini-2.5-flash-lite"
   - "gemini-3.1-flash-lite"
   - "gemini-3.5-flash-lite"
 
@@ -18,6 +17,7 @@ panel:
     thinking_level: null
     expected_thinking_tokens: 0
     max_output_tokens: 2048
+    optional: true
 
   gemini-3.1-flash-lite:
     published_cutoff: "2025-01-31"

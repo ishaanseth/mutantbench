@@ -91,7 +91,6 @@ def test_models_config_locks_post_cutoff_and_fallback_chain() -> None:
     assert models.contamination.cutoff_date.isoformat() == "2026-12-01"
     assert models.contamination.pre_cutoff_before.isoformat() == "2024-01-31"
     assert models.flash_lite_fallback_chain == [
-        "gemini-2.5-flash-lite",
         "gemini-3.1-flash-lite",
         "gemini-3.5-flash-lite",
     ]

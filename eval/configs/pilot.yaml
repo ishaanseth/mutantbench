@@ -4,7 +4,6 @@ purpose: "pilot"
 max_tasks_per_model: 20
 seed: 42
 models:
-  - "gemini-2.5-flash-lite"
   - "gemini-3.1-flash-lite"
   - "gemini-3.8-flash"
   - "gemini-4-hydrogen"

@@ -80,11 +80,17 @@ def validate_test_suite(
                 failure_reason=f"timeout_on_run_{attempt}",
             )
         if res.returncode != 0:
+            interesting = [
+                ln.strip()
+                for ln in (res.stdout + "\n" + res.stderr).splitlines()
+                if ln.lstrip().startswith(("E ", "FAILED ", "ERROR "))
+            ]
+            summary = " | ".join(interesting)[:400] if interesting else res.stdout.strip()[:400]
             return ValidityReport(
                 valid=False,
                 passes_completed=attempt - 1,
                 required_passes=flakiness_runs,
-                failure_reason=f"failed_on_run_{attempt}: {res.stdout.strip()[:200]}",
+                failure_reason=f"failed_on_run_{attempt}: {summary}",
             )
 
     return ValidityReport(

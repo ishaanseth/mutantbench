@@ -163,7 +163,13 @@ class DockerSandboxRunner:
                 module_relpath=module_relpath,
                 module_override_source=module_override_source,
             )
-            pytest_args = ["-q", "--basetemp=/tmp/pytest", "-o", "cache_dir=/tmp/pytest_cache"]
+            pytest_args = [
+                "-q",
+                "--tb=short",
+                "--basetemp=/tmp/pytest",
+                "-o",
+                "cache_dir=/tmp/pytest_cache",
+            ]
             if fail_fast:
                 pytest_args.append("-x")
             pytest_args.append(
@@ -268,6 +274,7 @@ class LocalSubprocessSandboxRunner:
 
             pytest_args = [
                 "-q",
+                "--tb=short",
                 f"--basetemp={tmp_scratch / 'pytest'}",
                 "-o",
                 f"cache_dir={tmp_scratch / 'cache'}",

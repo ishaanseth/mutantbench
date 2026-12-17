@@ -115,8 +115,8 @@ def test_flash_lite_fallback_chain_uses_model_valid_thinking_params(tmp_path: Pa
     ledger = SQLiteLedger(tmp_path / "ledger.sqlite3")
     guard = BudgetGuard(pricing, budgets, ledger)
 
-    # Case 1: 2.5 restricted -> falls back to 3.1 (uses thinking_level="low", no thinking_budget)
-    t1 = _FallbackFakeTransport(fail_models={"gemini-2.5-flash-lite"})
+    # Case 1: 3.1-flash-lite succeeds directly (uses thinking_level="low", no thinking_budget)
+    t1 = _FallbackFakeTransport(fail_models=set())
     client1 = GeminiClient(
         pricing_cfg=pricing,
         models_cfg=models,
@@ -127,14 +127,11 @@ def test_flash_lite_fallback_chain_uses_model_valid_thinking_params(tmp_path: Pa
     )
     chosen, errs = client1.resolve_flash_lite_model()
     assert chosen == "gemini-3.1-flash-lite"
-    assert len(errs) == 1
-    assert t1.calls == [
-        ("gemini-2.5-flash-lite", 0, None),
-        ("gemini-3.1-flash-lite", None, "low"),
-    ]
+    assert errs == []
+    assert t1.calls == [("gemini-3.1-flash-lite", None, "low")]
 
-    # Case 2: 2.5 & 3.1 restricted -> falls back to 3.5 (uses thinking_level="minimal")
-    t2 = _FallbackFakeTransport(fail_models={"gemini-2.5-flash-lite", "gemini-3.1-flash-lite"})
+    # Case 2: 3.1 restricted -> falls back to 3.5 (uses thinking_level="minimal")
+    t2 = _FallbackFakeTransport(fail_models={"gemini-3.1-flash-lite"})
     client2 = GeminiClient(
         pricing_cfg=pricing,
         models_cfg=models,
@@ -145,8 +142,11 @@ def test_flash_lite_fallback_chain_uses_model_valid_thinking_params(tmp_path: Pa
     )
     chosen2, errs2 = client2.resolve_flash_lite_model()
     assert chosen2 == "gemini-3.5-flash-lite"
-    assert len(errs2) == 2
-    assert t2.calls[-1] == ("gemini-3.5-flash-lite", None, "minimal")
+    assert len(errs2) == 1
+    assert t2.calls == [
+        ("gemini-3.1-flash-lite", None, "low"),
+        ("gemini-3.5-flash-lite", None, "minimal"),
+    ]
 
     s = ledger.summary()
     assert s.total_calls == 2

@@ -341,7 +341,7 @@ class GeminiClient:
                     run_id=run_id,
                     task_id=f"smoke-{candidate}",
                     purpose="smoke",
-                    max_output_tokens=16,
+                    max_output_tokens=64,
                     at_utc=at_utc,
                     allow_dominated_fallback=allow_dominated,
                 )
@@ -365,7 +365,7 @@ class OfflineStubClient:
         *,
         pricing_cfg: PricingConfig,
         ledger: SQLiteLedger,
-        model: str = "gemini-2.5-flash-lite",
+        model: str = "gemini-3.1-flash-lite",
     ) -> None:
         self.pricing_cfg = pricing_cfg
         self.ledger = ledger
