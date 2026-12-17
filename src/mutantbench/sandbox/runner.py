@@ -30,12 +30,13 @@ class SandboxRunner(Protocol):
         self,
         *,
         package_dir: Path,
-        test_code: str,
+        test_code: str | None = None,
         module_relpath: str | None = None,
         module_override_source: str | None = None,
         collect_coverage: bool = False,
         fail_fast: bool = False,
         timeout_seconds: int | None = None,
+        extra_pythonpath_rel: str | None = None,
     ) -> SandboxRunResult: ...
 
 
@@ -74,7 +75,7 @@ def _prepare_workspace(
     work_dir: Path,
     *,
     package_dir: Path,
-    test_code: str,
+    test_code: str | None,
     module_relpath: str | None,
     module_override_source: str | None,
 ) -> Path:
@@ -88,8 +89,9 @@ def _prepare_workspace(
         target_file = dest_pkg / module_relpath
         target_file.write_text(module_override_source, encoding="utf-8")
 
-    test_file = work_dir / "test_generated_mb.py"
-    test_file.write_text(test_code, encoding="utf-8")
+    if test_code is not None:
+        test_file = work_dir / "test_generated_mb.py"
+        test_file.write_text(test_code, encoding="utf-8")
     _ensure_world_readable(work_dir)
     return dest_pkg
 
@@ -143,12 +145,13 @@ class DockerSandboxRunner:
         self,
         *,
         package_dir: Path,
-        test_code: str,
+        test_code: str | None = None,
         module_relpath: str | None = None,
         module_override_source: str | None = None,
         collect_coverage: bool = False,
         fail_fast: bool = False,
         timeout_seconds: int | None = None,
+        extra_pythonpath_rel: str | None = None,
     ) -> SandboxRunResult:
         timeout = timeout_seconds or self.limits.timeout_seconds
         with tempfile.TemporaryDirectory(prefix="mb-docker-") as tmp:
@@ -163,7 +166,9 @@ class DockerSandboxRunner:
             pytest_args = ["-q", "--basetemp=/tmp/pytest", "-o", "cache_dir=/tmp/pytest_cache"]
             if fail_fast:
                 pytest_args.append("-x")
-            pytest_args.append("/work/test_generated_mb.py")
+            pytest_args.append(
+                "/work/test_generated_mb.py" if test_code is not None else "/work/pkg"
+            )
 
             if collect_coverage:
                 shell_cmd = (
@@ -222,12 +227,13 @@ class LocalSubprocessSandboxRunner:
         self,
         *,
         package_dir: Path,
-        test_code: str,
+        test_code: str | None = None,
         module_relpath: str | None = None,
         module_override_source: str | None = None,
         collect_coverage: bool = False,
         fail_fast: bool = False,
         timeout_seconds: int | None = None,
+        extra_pythonpath_rel: str | None = None,
     ) -> SandboxRunResult:
         timeout = timeout_seconds or self.timeout_seconds
         with tempfile.TemporaryDirectory(prefix="mb-local-") as tmp:
@@ -239,9 +245,17 @@ class LocalSubprocessSandboxRunner:
                 module_relpath=module_relpath,
                 module_override_source=module_override_source,
             )
-            test_file = work_dir / "test_generated_mb.py"
+            test_target = (
+                str(work_dir / "test_generated_mb.py") if test_code is not None else str(dest_pkg)
+            )
             tmp_scratch = work_dir / "tmp_scratch"
             tmp_scratch.mkdir(parents=True, exist_ok=True)
+
+            py_paths = [str(dest_pkg)]
+            if extra_pythonpath_rel:
+                py_paths.insert(0, str(dest_pkg / extra_pythonpath_rel))
+            elif (dest_pkg / "src").is_dir():
+                py_paths.insert(0, str(dest_pkg / "src"))
 
             env = {
                 "PATH": os.environ.get("PATH", ""),
@@ -249,7 +263,7 @@ class LocalSubprocessSandboxRunner:
                 "TEMP": str(tmp_scratch),
                 "TMP": str(tmp_scratch),
                 "PYTHONDONTWRITEBYTECODE": "1",
-                "PYTHONPATH": str(dest_pkg),
+                "PYTHONPATH": os.pathsep.join(py_paths),
             }
 
             pytest_args = [
@@ -260,7 +274,7 @@ class LocalSubprocessSandboxRunner:
             ]
             if fail_fast:
                 pytest_args.append("-x")
-            pytest_args.append(str(test_file))
+            pytest_args.append(test_target)
 
             cov_data = tmp_scratch / ".coverage"
             cov_json_path = tmp_scratch / "cov.json"

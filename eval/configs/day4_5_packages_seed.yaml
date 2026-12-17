@@ -1,0 +1,12 @@
+# Day 4-5 10-package (~100 tasks) discovery & mb-envs pipeline config
+dataset_version: "v0.1-d5"
+target_packages: 10
+target_tasks: 100
+split: "P"
+cutoff_date: "2026-12-01"
+pre_cutoff_before: "2024-01-31"
+bq_download_window_days: 7
+bq_max_bytes_billed: 50000000000
+python_version: "3.11"
+max_mutants_per_function: 40
+max_tasks_per_package: 20

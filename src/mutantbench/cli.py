@@ -15,6 +15,10 @@ from mutantbench.config import (
     load_pricing_config,
     load_selection_config,
 )
+from mutantbench.discover.screening import SplitName, discover_packages
+from mutantbench.discover.snapshot import snapshot_packages
+from mutantbench.envs.build import generate_cloudbuild_config
+from mutantbench.envs.lockgen import generate_lockfiles_for_snapshots
 from mutantbench.grade.scoring import grade_suite
 from mutantbench.infra.decommission import evaluate_decommission_status
 from mutantbench.infra.preflight import parse_quota_payloads, run_gcloud_preflight
@@ -29,6 +33,7 @@ from mutantbench.sandbox.runner import (
     LocalSubprocessSandboxRunner,
     SandboxRunner,
 )
+from mutantbench.select.pipeline import select_tasks_from_snapshots
 from mutantbench.select.static_filters import analyze_function, extract_public_signatures
 
 app = typer.Typer(name="mb", help="MutantBench CLI", no_args_is_help=True)
@@ -294,6 +299,159 @@ def run_vertical_slice(
                 "mutants_survived": report.mutants_survived,
                 "raw_kill_rate": report.raw_kill_rate,
                 "coverage_mutation_gap": report.coverage_mutation_gap,
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("discover")
+def cmd_discover(
+    candidates_file: Path = typer.Option(
+        ..., help="Newline-delimited or JSON list of candidate PyPI package names."
+    ),
+    output: Path = typer.Option(
+        Path("data/manifests/packages_P.json"), help="Output package manifest JSON path."
+    ),
+    split: str = typer.Option("P", help="Dataset split: 'P' (post-cutoff) or 'C' (pre-cutoff)."),
+    target_packages: int = typer.Option(10, help="Maximum number of packages to select."),
+) -> None:
+    """Screen PyPI candidate packages for Split P (> 2026-12-01) or Split C (<= 2024-01-31)."""
+    models = load_models_config()
+    selection = load_selection_config()
+    split_val: SplitName = "C" if split.upper() == "C" else "P"
+
+    raw_text = candidates_file.read_text(encoding="utf-8").strip()
+    if raw_text.startswith("["):
+        parsed = json.loads(raw_text)
+        candidates = [
+            (str(item["package"]), int(item.get("downloads", 0)))
+            if isinstance(item, dict)
+            else (str(item), 0)
+            for item in parsed
+        ]
+    else:
+        candidates = [(ln.strip(), 0) for ln in raw_text.splitlines() if ln.strip()]
+
+    found = discover_packages(
+        candidates,
+        split=split_val,
+        cutoff_date=models.contamination.cutoff_date,
+        pre_cutoff_before=models.contamination.pre_cutoff_before,
+        target_packages=target_packages,
+        output_path=output,
+        target_pythons=tuple(selection.package_selection.supported_python_versions),
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "split": split_val,
+                "selected_count": len(found),
+                "output_manifest": str(output),
+                "packages": [f"{p.name}=={p.version}" for p in found],
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("snapshot")
+def cmd_snapshot(
+    manifest: Path = typer.Option(..., help="Package manifest JSON produced by `mb discover`."),
+    output_dir: Path = typer.Option(
+        Path("data/snapshots"), help="Directory for verified archives and extracted sources."
+    ),
+    gcs_bucket: str = typer.Option("mutantbench-artifacts", help="Target GCS bucket name."),
+    local_archive_dir: Path | None = typer.Option(
+        None, help="Optional local sdist cache directory for offline runs."
+    ),
+) -> None:
+    """Download/verify sdist SHA-256, safely extract, and gate on shipped tests."""
+    snaps = snapshot_packages(
+        manifest,
+        output_dir,
+        gcs_bucket=gcs_bucket,
+        local_archive_dir=local_archive_dir,
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "snapshotted_count": len(snaps),
+                "snapshot_manifest": str(output_dir / "snapshot_manifest.json"),
+                "packages": [f"{s.name}=={s.version}" for s in snaps],
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("build-envs")
+def cmd_build_envs(
+    snapshot_manifest: Path = typer.Option(..., help="Snapshot manifest JSON from `mb snapshot`."),
+    locks_dir: Path = typer.Option(
+        Path("data/envs/locks"), help="Output directory for hash-pinned package lockfiles."
+    ),
+    project_id: str = typer.Option("mutantbench-prod", help="GCP project ID for image URIs."),
+    dataset_version: str = typer.Option("v0.1-d5", help="Tag for layered mb-envs image."),
+    cloudbuild_out: Path = typer.Option(
+        Path("data/envs/cloudbuild.envs.yaml"), help="Generated Cloud Build config path."
+    ),
+    offline_sdist: bool = typer.Option(
+        True, "--offline-sdist/--compile-online", help="Use verified sdist SHA-256 or uv compile."
+    ),
+) -> None:
+    """Generate hash-pinned lockfiles and Cloud Build config for layered mb-envs image."""
+    locked = generate_lockfiles_for_snapshots(
+        snapshot_manifest, locks_dir, offline_sdist=offline_sdist
+    )
+    plan = generate_cloudbuild_config(
+        project_id=project_id,
+        dataset_version=dataset_version,
+        output_path=cloudbuild_out,
+        locks_rel_dir=locks_dir.as_posix(),
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "locked_envs": len(locked),
+                "locks_manifest": str(locks_dir / "manifest.json"),
+                "cloudbuild_config": str(plan.config_path),
+                "envs_image_uri": plan.envs_image_uri,
+                "submit_command": plan.submit_command,
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("select")
+def cmd_select(
+    snapshot_manifest: Path = typer.Option(..., help="Snapshot manifest JSON from `mb snapshot`."),
+    output_dir: Path = typer.Option(
+        Path("data/selected"), help="Output directory for tasks_manifest.json and mutants.jsonl."
+    ),
+    sandbox: str = typer.Option("subprocess", help="Sandbox backend: 'subprocess' or 'docker'."),
+) -> None:
+    """Run AST filter, single-pass reference coverage, and mutant generation across snapshots."""
+    selection = load_selection_config()
+    runner: SandboxRunner = (
+        DockerSandboxRunner(image=os.environ.get("MB_RUNNER_IMAGE", "mb-runner-base:latest"))
+        if sandbox == "docker"
+        else LocalSubprocessSandboxRunner()
+    )
+    tasks, mutant_count = select_tasks_from_snapshots(
+        snapshot_manifest,
+        output_dir,
+        filter_cfg=selection.function_filter,
+        runner=runner,
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "selected_tasks": len(tasks),
+                "mutants_written": mutant_count,
+                "tasks_manifest": str(output_dir / "tasks_manifest.json"),
+                "mutants_jsonl": str(output_dir / "mutants.jsonl"),
             },
             indent=2,
         )
