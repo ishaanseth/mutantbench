@@ -77,6 +77,16 @@ for svc in eventarc.googleapis.com cloudfunctions.googleapis.com pubsub.googleap
   gcloud beta services identity create --service="${svc}" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1 || true
 done
 
+BILLING_CURRENCY="$(gcloud billing accounts describe "${GCP_BILLING_ACCOUNT_ID}" --format="value(currencyCode)" 2>/dev/null | tr -d '[:space:]' || true)"
+if [[ -n "${MB_BUDGET_UNITS:-}" ]]; then
+  BUDGET_UNITS="${MB_BUDGET_UNITS}"
+elif [[ "${BILLING_CURRENCY}" == "INR" ]]; then
+  BUDGET_UNITS="8500"
+else
+  BUDGET_UNITS="100"
+fi
+echo "==> Billing account currency: ${BILLING_CURRENCY:-auto} | MutantBench target budget: ${BUDGET_UNITS} ${BILLING_CURRENCY:-USD} (Stage 1 @ 50%, Stage 2 @ 75%)"
+
 cd "$(dirname "$0")/../infra/terraform"
 
 "${TF_BIN}" init
@@ -84,6 +94,8 @@ cd "$(dirname "$0")/../infra/terraform"
   -var="project_id=${GCP_PROJECT_ID}" \
   -var="project_number=${GCP_PROJECT_NUMBER}" \
   -var="billing_account_id=${GCP_BILLING_ACCOUNT_ID}" \
+  -var="budget_currency_code=${BILLING_CURRENCY}" \
+  -var="gcp_budget_target_units=${BUDGET_UNITS}" \
   -var="region=${REGION}" \
   -var="worker_machine_type=${MACHINE_TYPE}" \
   -var="worker_target_size=0"
@@ -91,10 +103,12 @@ cd "$(dirname "$0")/../infra/terraform"
 echo "==> Verifying budget-alerts Pub/Sub topic exists..."
 gcloud pubsub topics describe budget-alerts --project="${GCP_PROJECT_ID}" >/dev/null
 
-echo "==> Publishing synthetic dryRun=true budget alert to verify kill switch..."
+SYNTH_COST=$((BUDGET_UNITS * 51 / 100))
+SYNTH_CURRENCY="${BILLING_CURRENCY:-USD}"
+echo "==> Publishing synthetic dryRun=true budget alert (${SYNTH_COST}/${BUDGET_UNITS} ${SYNTH_CURRENCY}) to verify kill switch..."
 gcloud pubsub topics publish budget-alerts \
   --project="${GCP_PROJECT_ID}" \
-  --message='{"budgetDisplayName":"mutantbench-budget","costAmount":51.0,"budgetAmount":100.0,"currencyCode":"USD","dryRun":true}'
+  --message="{\"budgetDisplayName\":\"mutantbench-budget\",\"costAmount\":${SYNTH_COST}.0,\"budgetAmount\":${BUDGET_UNITS}.0,\"currencyCode\":\"${SYNTH_CURRENCY}\",\"dryRun\":true}"
 
 echo "==> Waiting 15s for Gen 2 function cold start, then reading logs..."
 sleep 15

@@ -7,12 +7,13 @@ resource "google_billing_budget" "mutantbench" {
   budget_filter {
     projects               = ["projects/${var.project_number}"]
     credit_types_treatment = "EXCLUDE_ALL_CREDITS"
+    calendar_period        = "MONTH"
   }
 
   amount {
     specified_amount {
-      currency_code = "USD"
-      units         = tostring(var.gcp_budget_target_usd)
+      currency_code = var.budget_currency_code != "" ? var.budget_currency_code : null
+      units         = tostring(var.gcp_budget_target_units > 0 ? var.gcp_budget_target_units : var.gcp_budget_target_usd)
     }
   }
 

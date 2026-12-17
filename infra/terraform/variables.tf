@@ -34,9 +34,21 @@ variable "github_repo" {
 }
 
 variable "gcp_budget_target_usd" {
-  description = "Target GCP spend for MutantBench (Stage 1 kill switch fires at 50%, Stage 2 at 75%)."
+  description = "Target GCP spend for MutantBench in USD (Stage 1 fires at 50%, Stage 2 at 75%)."
   type        = number
   default     = 100
+}
+
+variable "budget_currency_code" {
+  description = "Billing account currency code (e.g. INR, USD); leave empty to inherit from billing account."
+  type        = string
+  default     = ""
+}
+
+variable "gcp_budget_target_units" {
+  description = "Target budget amount in native billing currency units (overrides gcp_budget_target_usd when > 0, e.g. 8500 for INR)."
+  type        = number
+  default     = 0
 }
 
 variable "worker_machine_type" {

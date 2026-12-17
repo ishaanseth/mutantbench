@@ -117,3 +117,39 @@ def test_idempotent_duplicate_delivery() -> None:
     assert res1.stage_triggered == 1
     assert res2.stage_triggered == 1
     assert len(fake.calls) == 10
+
+
+def test_non_usd_inr_currency_uses_ratio_not_raw_usd_numbers() -> None:
+    # 80 INR out of 8,500 INR is ~0.94% (< 50%) and must NOT trigger Stage 1/2
+    fake0 = FakePlatformActions()
+    notif0 = BudgetNotification(
+        "mutantbench-budget", cost_amount=80.0, budget_amount=8500.0, currency_code="INR"
+    )
+    res0 = process_budget_notification(
+        notif0, actions=fake0, project_id="mb-proj", bucket="mb-bucket"
+    )
+    assert res0.stage_triggered == 0
+    assert fake0.calls == []
+    assert fake0.billing_unlinked is False
+
+    # 50% (4,250 / 8,500 INR) -> Stage 1 soft-stop only
+    fake1 = FakePlatformActions()
+    notif1 = BudgetNotification(
+        "mutantbench-budget", cost_amount=4250.0, budget_amount=8500.0, currency_code="INR"
+    )
+    res1 = process_budget_notification(
+        notif1, actions=fake1, project_id="mb-proj", bucket="mb-bucket"
+    )
+    assert res1.stage_triggered == 1
+    assert fake1.billing_unlinked is False
+
+    # 75% (6,375 / 8,500 INR) -> Stage 2 billing unlink
+    fake2 = FakePlatformActions()
+    notif2 = BudgetNotification(
+        "mutantbench-budget", cost_amount=6375.0, budget_amount=8500.0, currency_code="INR"
+    )
+    res2 = process_budget_notification(
+        notif2, actions=fake2, project_id="mb-proj", bucket="mb-bucket"
+    )
+    assert res2.stage_triggered == 2
+    assert fake2.billing_unlinked is True

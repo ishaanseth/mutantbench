@@ -178,17 +178,19 @@ def process_budget_notification(
     stage2_ratio: float = DEFAULT_STAGE2_RATIO,
 ) -> KillSwitchResult:
     """Evaluate a budget alert and execute Stage 1 (50% / $50) and Stage 2 (75% / $75)."""
+    is_usd = notification.currency_code.strip().upper() == "USD"
     stage = 0
-    if notification.cost_amount >= stage2_usd or notification.ratio >= stage2_ratio:
+    if notification.ratio >= stage2_ratio or (is_usd and notification.cost_amount >= stage2_usd):
         stage = 2
-    elif notification.cost_amount >= stage1_usd or notification.ratio >= stage1_ratio:
+    elif notification.ratio >= stage1_ratio or (is_usd and notification.cost_amount >= stage1_usd):
         stage = 1
 
     if stage == 0:
         logger.info(
-            "Gross list spend (EXCLUDE_ALL_CREDITS) within threshold: cost=%.2f budget=%.2f "
-            "ratio=%.2f",
+            "Gross list spend (EXCLUDE_ALL_CREDITS) within threshold: cost=%.2f %s budget=%.2f "
+            "ratio=%.4f",
             notification.cost_amount,
+            notification.currency_code,
             notification.budget_amount,
             notification.ratio,
         )
@@ -199,6 +201,7 @@ def process_budget_notification(
         "locked_at_utc": datetime.now(UTC).isoformat(),
         "budget_display_name": notification.budget_display_name,
         "credit_types_treatment": "EXCLUDE_ALL_CREDITS",
+        "currency_code": notification.currency_code,
         "cost_amount": notification.cost_amount,
         "budget_amount": notification.budget_amount,
         "stage": stage,

@@ -33,6 +33,7 @@ resource "google_compute_instance_template" "worker" {
 
   scheduling {
     provisioning_model          = "SPOT"
+    preemptible                 = true
     automatic_restart           = false
     on_host_maintenance         = "TERMINATE"
     instance_termination_action = "DELETE"
