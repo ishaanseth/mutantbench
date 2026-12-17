@@ -38,7 +38,7 @@ resource "google_cloudfunctions2_function" "killswitch" {
       MB_BUCKET      = google_storage_bucket.artifacts.name
       GCP_REGION     = var.region
       GCP_ZONE       = var.zone
-      MB_MIG_NAME    = "mb-workers-mig"
+      MB_MIG_NAME    = ""
     }
   }
 

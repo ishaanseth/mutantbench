@@ -153,3 +153,17 @@ def test_non_usd_inr_currency_uses_ratio_not_raw_usd_numbers() -> None:
     )
     assert res2.stage_triggered == 2
     assert fake2.billing_unlinked is True
+
+
+def test_ephemeral_mode_without_mig_skips_resize_and_deletes_labelled_instances() -> None:
+    fake = FakePlatformActions()
+    notif = BudgetNotification(
+        "mutantbench-budget", cost_amount=4250.0, budget_amount=8500.0, currency_code="INR"
+    )
+    res = process_budget_notification(
+        notif, actions=fake, project_id="mb-proj", bucket="mb-bucket", mig_name=""
+    )
+    assert res.stage_triggered == 1
+    names = [name for name, _ in fake.calls]
+    assert "resize_mig_zero" not in names
+    assert "delete_labelled_instances" in names

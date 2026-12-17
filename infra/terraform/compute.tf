@@ -56,13 +56,15 @@ resource "google_compute_instance_template" "worker" {
   }
 }
 
-resource "google_compute_instance_group_manager" "workers" {
-  name               = "mb-workers-mig"
-  base_instance_name = "mb-worker"
-  zone               = var.zone
-  target_size        = var.worker_target_size
+# Ephemeral Spot VMs are launched on-demand from `google_compute_instance_template.worker`
+# (`--source-instance-template`) without a MIG so `instance_termination_action = "DELETE"`,
+# `max_run_duration = 6h`, and idle `poweroff` delete both VM and boot disk without auto-respawn.
+output "worker_instance_template" {
+  description = "Self link of the hardened Spot worker instance template."
+  value       = google_compute_instance_template.worker.self_link
+}
 
-  version {
-    instance_template = google_compute_instance_template.worker.id
-  }
+output "artifacts_bucket" {
+  description = "MutantBench artifacts and control-lock GCS bucket."
+  value       = google_storage_bucket.artifacts.name
 }

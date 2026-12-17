@@ -114,7 +114,7 @@ gcloud compute project-info describe --format="json(quotas)"
 
 ## 6. VM Auto-Teardown (Four-Layer Defense)
 
-1. **Instance-level hard ceiling:** Every worker VM launches with `--provisioning-model=SPOT --instance-termination-action=DELETE --max-run-duration=6h`, label `app=mutantbench`, and `--no-address` (no external IP).
+1. **Instance-level hard ceiling:** Every worker VM launches directly from the Terraform Spot instance template (`--source-instance-template`, without a respawning MIG) with `--provisioning-model=SPOT --instance-termination-action=DELETE --max-run-duration=6h`, label `app=mutantbench`, `auto_delete=true` boot disk, and `--no-address` (no external IP), so termination deletes both VM and disk permanently without MIG auto-respawn.
 2. **Idle self-shutdown:** Worker daemon runs `sudo poweroff` after 10 consecutive minutes with an empty Pub/Sub queue (`DELETE` termination action cleans up VM and boot disk).
 3. **Hourly Cloud Scheduler reaper:** Scans every hour for instances labelled `app=mutantbench` older than 8 hours and deletes them along with any orphaned disks.
 4. **Manual emergency teardown (`scripts/teardown.sh` / `scripts/teardown.ps1`):**

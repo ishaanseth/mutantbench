@@ -210,7 +210,8 @@ def process_budget_notification(
 
     if notification.dry_run:
         taken.append(f"DRY_RUN:write_lock_sentinel:{bucket}/control/LOCKED")
-        taken.append(f"DRY_RUN:resize_mig_zero:{zone}/{mig_name}")
+        if mig_name:
+            taken.append(f"DRY_RUN:resize_mig_zero:{zone}/{mig_name}")
         taken.append("DRY_RUN:delete_labelled_instances:labels.app=mutantbench")
         taken.append(f"DRY_RUN:cancel_cloud_run_executions:{region}")
         taken.append(f"DRY_RUN:pause_scheduler_jobs:{region}")
@@ -223,8 +224,9 @@ def process_budget_notification(
     actions.write_lock_sentinel(bucket, lock_payload)
     taken.append(f"write_lock_sentinel:{bucket}/control/LOCKED")
 
-    actions.resize_mig_zero(project_id, zone, mig_name)
-    taken.append(f"resize_mig_zero:{zone}/{mig_name}")
+    if mig_name:
+        actions.resize_mig_zero(project_id, zone, mig_name)
+        taken.append(f"resize_mig_zero:{zone}/{mig_name}")
 
     deleted = actions.delete_labelled_instances(project_id, "labels.app=mutantbench")
     taken.append(f"delete_labelled_instances:{len(deleted)}")
