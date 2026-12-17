@@ -19,8 +19,13 @@ class ValidityReport:
     failure_reason: str | None = None
 
 
-def check_static_suite_safety(test_code: str, target_function: str) -> str | None:
-    """Reject syntax errors, network/subprocess imports, and mocking/patching of target."""
+def check_static_suite_safety(
+    test_code: str,
+    target_function: str,
+    *,
+    original_function_name: str | None = None,
+) -> str | None:
+    """Reject syntax errors, network/subprocess imports, mocking, and Split O symbol leaks."""
     try:
         tree = ast.parse(test_code)
     except SyntaxError as exc:
@@ -42,6 +47,13 @@ def check_static_suite_safety(test_code: str, target_function: str) -> str | Non
                 args_text = " ".join(ast.unparse(a) for a in node.args)
                 if target_function in args_text:
                     return f"target_mocking_detected: {func_text}({args_text})"
+        elif original_function_name and original_function_name != target_function:
+            if (
+                (isinstance(node, ast.Name) and node.id == original_function_name)
+                or (isinstance(node, ast.alias) and node.name == original_function_name)
+                or (isinstance(node, ast.Attribute) and node.attr == original_function_name)
+            ):
+                return f"leaked_original_symbol_in_obfuscated_test: {original_function_name}"
     return None
 
 
@@ -51,11 +63,18 @@ def validate_test_suite(
     package_dir: Path,
     test_code: str,
     target_function: str,
+    module_relpath: str | None = None,
+    unmutated_module_source: str | None = None,
+    original_function_name: str | None = None,
     flakiness_runs: int = 3,
     timeout_seconds: int = 20,
 ) -> ValidityReport:
     """Run static safety checks followed by ``flakiness_runs`` consecutive unmutated passes."""
-    static_err = check_static_suite_safety(test_code, target_function)
+    static_err = check_static_suite_safety(
+        test_code,
+        target_function,
+        original_function_name=original_function_name,
+    )
     if static_err is not None:
         return ValidityReport(
             valid=False,
@@ -68,6 +87,8 @@ def validate_test_suite(
         res = runner.run_pytest(
             package_dir=package_dir,
             test_code=test_code,
+            module_relpath=module_relpath,
+            module_override_source=unmutated_module_source,
             collect_coverage=False,
             fail_fast=True,
             timeout_seconds=timeout_seconds,

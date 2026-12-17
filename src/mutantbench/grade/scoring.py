@@ -78,6 +78,18 @@ def compute_scores(
     )
 
 
+def _with_reexport_alias(
+    source: str | None,
+    *,
+    target_function: str,
+    original_function_name: str | None,
+) -> str | None:
+    """Append runtime-only alias in sandbox so `<pkg>/__init__.py` re-exports do not fail import."""
+    if source is None or not original_function_name or original_function_name == target_function:
+        return source
+    return f"{source.rstrip()}\n\n{original_function_name} = {target_function}\n"
+
+
 def grade_suite(
     *,
     runner: SandboxRunner,
@@ -88,16 +100,26 @@ def grade_suite(
     end_line: int,
     test_code: str,
     mutants: list[Mutant],
+    unmutated_module_source: str | None = None,
+    original_function_name: str | None = None,
     killable_mutant_ids: set[str] | None = None,
     flakiness_runs: int = 3,
     per_mutant_timeout_seconds: int = 15,
 ) -> SuiteGradeReport:
     """Execute the 3-stage grading pipeline: validity gate -> coverage -> mutation."""
+    sandbox_unmutated = _with_reexport_alias(
+        unmutated_module_source,
+        target_function=target_function,
+        original_function_name=original_function_name,
+    )
     validity = validate_test_suite(
         runner=runner,
         package_dir=package_dir,
         test_code=test_code,
         target_function=target_function,
+        module_relpath=module_relpath if sandbox_unmutated is not None else None,
+        unmutated_module_source=sandbox_unmutated,
+        original_function_name=original_function_name,
         flakiness_runs=flakiness_runs,
     )
     if not validity.valid:
@@ -116,13 +138,32 @@ def grade_suite(
         module_relpath=module_relpath,
         start_line=start_line,
         end_line=end_line,
+        unmutated_module_source=sandbox_unmutated,
     )
+    sandbox_mutants = [
+        Mutant(
+            mutant_id=m.mutant_id,
+            function_name=m.function_name,
+            operator=m.operator,
+            line=m.line,
+            description=m.description,
+            mutated_source=(
+                _with_reexport_alias(
+                    m.mutated_source,
+                    target_function=target_function,
+                    original_function_name=original_function_name,
+                )
+                or m.mutated_source
+            ),
+        )
+        for m in mutants
+    ]
     mutant_results = execute_mutants(
         runner=runner,
         package_dir=package_dir,
         module_relpath=module_relpath,
         test_code=test_code,
-        mutants=mutants,
+        mutants=sandbox_mutants,
         per_mutant_timeout_seconds=per_mutant_timeout_seconds,
     )
     return compute_scores(

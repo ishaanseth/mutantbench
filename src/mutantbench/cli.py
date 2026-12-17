@@ -647,6 +647,8 @@ def cmd_execute(
                 end_line=variant.end_line,
                 test_code=gen["test_code"],
                 mutants=mutants_by_vid.get(variant.variant_id, []),
+                unmutated_module_source=variant.module_source,
+                original_function_name=variant.original_function_name,
             )
         )
 

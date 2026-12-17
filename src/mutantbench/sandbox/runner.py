@@ -226,8 +226,14 @@ class DockerSandboxRunner:
 class LocalSubprocessSandboxRunner:
     """Isolated local subprocess runner for Windows dev and offline CI without Docker daemon."""
 
-    def __init__(self, *, timeout_seconds: int = 20) -> None:
+    def __init__(
+        self,
+        *,
+        timeout_seconds: int = 20,
+        python_executable: Path | None = None,
+    ) -> None:
         self.timeout_seconds = timeout_seconds
+        self.python_executable = str(python_executable) if python_executable else sys.executable
 
     def run_pytest(
         self,
@@ -287,7 +293,7 @@ class LocalSubprocessSandboxRunner:
             cov_json_path = tmp_scratch / "cov.json"
             if collect_coverage:
                 cmd = [
-                    sys.executable,
+                    self.python_executable,
                     "-m",
                     "coverage",
                     "run",
@@ -299,7 +305,7 @@ class LocalSubprocessSandboxRunner:
                     *pytest_args,
                 ]
             else:
-                cmd = [sys.executable, "-m", "pytest", *pytest_args]
+                cmd = [self.python_executable, "-m", "pytest", *pytest_args]
 
             start = time.perf_counter()
             try:
@@ -326,7 +332,7 @@ class LocalSubprocessSandboxRunner:
             if collect_coverage and proc.returncode == 0 and cov_data.exists():
                 subprocess.run(
                     [
-                        sys.executable,
+                        self.python_executable,
                         "-m",
                         "coverage",
                         "json",

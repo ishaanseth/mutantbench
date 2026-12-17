@@ -86,11 +86,14 @@ def measure_function_coverage(
     module_relpath: str,
     start_line: int,
     end_line: int,
+    unmutated_module_source: str | None = None,
     timeout_seconds: int = 20,
 ) -> FunctionCoverage:
     res = runner.run_pytest(
         package_dir=package_dir,
         test_code=test_code,
+        module_relpath=module_relpath if unmutated_module_source is not None else None,
+        module_override_source=unmutated_module_source,
         collect_coverage=True,
         fail_fast=False,
         timeout_seconds=timeout_seconds,

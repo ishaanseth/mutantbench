@@ -1,0 +1,15 @@
+more-itertools
+boltons
+humanize
+tenacity
+packaging
+attrs
+tabulate
+textdistance
+validators
+python-slugify
+cachetools
+toolz
+funcy
+semver
+bidict

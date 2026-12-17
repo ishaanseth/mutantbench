@@ -13,16 +13,18 @@ from mutantbench.config import (
     load_pricing_config,
     load_selection_config,
 )
+from mutantbench.grade.scoring import grade_suite
 from mutantbench.llm.guard import BudgetGuard
 from mutantbench.llm.ledger import SQLiteLedger
 from mutantbench.llm.pilot import run_pilot
 from mutantbench.mutate.engine import generate_mutants
 from mutantbench.mutate.sampling import sample_mutants
+from mutantbench.obfuscate.rename import obfuscate_function
 from mutantbench.obfuscate.variants import build_task_variants
 from mutantbench.queue.local import LocalQueue
 from mutantbench.queue.worker import ExecutionJob, run_worker_loop
-from mutantbench.sandbox.runner import SandboxRunResult
-from mutantbench.select.static_filters import analyze_function
+from mutantbench.sandbox.runner import LocalSubprocessSandboxRunner, SandboxRunResult
+from mutantbench.select.static_filters import analyze_function, extract_function_node
 from mutantbench.store.bq import load_jsonl_to_bigquery, load_table_schema
 
 TOY_PKG = default_repo_root() / "tests" / "fixtures" / "toy_pkg"
@@ -273,3 +275,63 @@ def test_bigquery_ingestion_uses_free_load_jobs_not_streaming() -> None:
     assert cfg.source_format == "NEWLINE_DELIMITED_JSON"
     assert cfg.write_disposition == "WRITE_APPEND"
     assert cfg.autodetect is False
+
+
+def test_split_o_obfuscated_suite_grades_cleanly_in_real_subprocess_sandbox() -> None:
+    """Prove Split O (`fn_0`) passes 3x validity, coverage, and mutants despite __init__ export."""
+    orig_src = (TOY_PKG / TOY_REL).read_text(encoding="utf-8")
+    obf = obfuscate_function(orig_src, TOY_FN)
+    fn_node = extract_function_node(obf.obfuscated_source, obf.obfuscated_function)
+    obf_mutants = sample_mutants(
+        generate_mutants(obf.obfuscated_source, obf.obfuscated_function),
+        max_mutants=5,
+        seed=42,
+    )
+    obf_test_code = (
+        "import pytest\n"
+        "from toy_pkg.intervals import fn_0\n\n"
+        "def test_obf_behavior() -> None:\n"
+        "    assert fn_0([]) == []\n"
+        "    assert fn_0([(1, 3, 2.0), (3, 5, 4.0), (10, 11, 1.0)], 0.5, 0) == [\n"
+        "        (1, 5, 3.0), (10, 11, 1.0)\n"
+        "    ]\n"
+        "    with pytest.raises(ValueError):\n"
+        "        fn_0([(5, 2, 1.0)])\n"
+        "    with pytest.raises(ValueError):\n"
+        "        fn_0([(1, 2, 1.0)], 0.0, -1)\n"
+    )
+    report = grade_suite(
+        runner=LocalSubprocessSandboxRunner(timeout_seconds=20),
+        package_dir=TOY_PKG,
+        module_relpath=TOY_REL,
+        target_function=obf.obfuscated_function,
+        start_line=fn_node.lineno,
+        end_line=fn_node.end_lineno or fn_node.lineno,
+        test_code=obf_test_code,
+        mutants=obf_mutants,
+        unmutated_module_source=obf.obfuscated_source,
+        original_function_name=TOY_FN,
+        flakiness_runs=2,
+    )
+    assert report.valid is True
+    assert report.coverage.line_coverage >= 0.80
+    assert report.raw_kill_rate >= 0.60
+
+    # Leaking the original function symbol inside an obfuscated test suite must be rejected
+    leaked_code = "from toy_pkg.intervals import merge_weighted_intervals\ndef test_x(): pass\n"
+    leaked = grade_suite(
+        runner=LocalSubprocessSandboxRunner(timeout_seconds=10),
+        package_dir=TOY_PKG,
+        module_relpath=TOY_REL,
+        target_function=obf.obfuscated_function,
+        start_line=fn_node.lineno,
+        end_line=fn_node.end_lineno or fn_node.lineno,
+        test_code=leaked_code,
+        mutants=obf_mutants,
+        unmutated_module_source=obf.obfuscated_source,
+        original_function_name=TOY_FN,
+        flakiness_runs=1,
+    )
+    assert leaked.valid is False
+    assert leaked.validity.failure_reason is not None
+    assert "leaked_original_symbol_in_obfuscated_test" in leaked.validity.failure_reason

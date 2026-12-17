@@ -160,6 +160,20 @@ def test_screen_package_enforces_split_p_and_split_c_cutoffs_and_python_version(
         is None
     )
 
+    # Heavy native/GPU runtime dependency (torch) rejected; optional dev extra allowed
+    heavy_payload = _sample_pypi_payload(
+        name="torchwrap", version="0.1.0", upload_ts="2026-12-10T00:00:00Z"
+    )
+    heavy_payload["info"]["requires_dist"] = ["torch>=2.5", "pytest; extra == 'dev'"]
+    heavy_meta = parse_pypi_metadata(heavy_payload)
+    assert heavy_meta.runtime_dependencies == ["torch"]
+    assert (
+        screen_package_for_split(
+            heavy_meta, split="P", cutoff_date=cutoff, pre_cutoff_before=pre_cutoff
+        )
+        is None
+    )
+
 
 def test_snapshot_rejects_tar_slip_and_sha256_mismatch(tmp_path: Path) -> None:
     # 1. Tar-slip traversal archive must be rejected

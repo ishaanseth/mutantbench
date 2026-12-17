@@ -39,6 +39,8 @@ class ExecutionJob:
     end_line: int
     test_code: str
     mutants: list[Mutant]
+    unmutated_module_source: str | None = None
+    original_function_name: str | None = None
 
 
 class JobQueue(Protocol):
@@ -118,6 +120,8 @@ def run_worker_loop(
                 end_line=job.end_line,
                 test_code=job.test_code,
                 mutants=job.mutants,
+                unmutated_module_source=job.unmutated_module_source,
+                original_function_name=job.original_function_name,
                 flakiness_runs=flakiness_runs,
                 per_mutant_timeout_seconds=per_mutant_timeout_seconds,
             )

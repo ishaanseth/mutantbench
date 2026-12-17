@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 from xml.etree import ElementTree
 
 import httpx
+
+_DEP_NAME_RE = re.compile(r"^\s*([A-Za-z0-9_.-]+)")
 
 DEFAULT_PYPI_RSS_FEEDS = (
     "https://pypi.org/rss/packages.xml",
@@ -35,6 +38,28 @@ class PyPiPackageMeta:
     has_pure_python_wheel: bool
     has_sdist: bool
     releases: list[ReleaseInfo]
+    runtime_dependencies: list[str] = field(default_factory=list)
+
+
+def parse_runtime_dependencies(requires_dist: Any) -> list[str]:
+    """Extract normalized non-extra runtime dependency package names from PyPI requires_dist."""
+    if not isinstance(requires_dist, list):
+        return []
+    deps: list[str] = []
+    seen: set[str] = set()
+    for raw in requires_dist:
+        if not isinstance(raw, str):
+            continue
+        # Skip optional extras (`; extra == "dev"`)
+        if ";" in raw and "extra ==" in raw.split(";", 1)[1].replace("'", '"'):
+            continue
+        m = _DEP_NAME_RE.match(raw)
+        if m:
+            norm = m.group(1).lower().replace("_", "-")
+            if norm not in seen:
+                seen.add(norm)
+                deps.append(norm)
+    return deps
 
 
 def _parse_upload_date(raw: Any) -> date | None:
@@ -112,6 +137,7 @@ def parse_pypi_metadata(payload: dict[str, Any]) -> PyPiPackageMeta:
         has_pure_python_wheel=any_pure_wheel,
         has_sdist=any_sdist,
         releases=parsed_releases,
+        runtime_dependencies=parse_runtime_dependencies(info.get("requires_dist")),
     )
 
 

@@ -16,6 +16,40 @@ from mutantbench.discover.pypi import PyPiPackageMeta, ReleaseInfo, fetch_pypi_m
 
 SplitName = Literal["P", "C"]
 
+HEAVY_NATIVE_DEPS = frozenset(
+    {
+        "ctranslate2",
+        "cupy",
+        "faster-whisper",
+        "h5py",
+        "jax",
+        "jaxlib",
+        "keras",
+        "llvmlite",
+        "nibabel",
+        "numba",
+        "onnxruntime",
+        "opencv-python",
+        "opencv-python-headless",
+        "pdfplumber",
+        "pillow",
+        "pyarrow",
+        "pydicom",
+        "pypdfium2",
+        "pyspark",
+        "qgis",
+        "ray",
+        "scipy",
+        "soundfile",
+        "tensorflow",
+        "torch",
+        "torchaudio",
+        "torchvision",
+        "transformers",
+        "triton",
+    }
+)
+
 
 @dataclass(frozen=True)
 class DiscoveredPackage:
@@ -63,8 +97,13 @@ def screen_package_for_split(
     pre_cutoff_before: date,
     downloads_7d: int = 0,
     target_pythons: tuple[str, ...] = ("3.11", "3.12"),
+    max_runtime_deps: int = 8,
 ) -> DiscoveredPackage | None:
-    """Apply contamination split dates, pure-Python wheel, sdist SHA-256, and Python checks."""
+    """Apply contamination split dates, pure-Python wheel, lightweight deps, and Python checks."""
+    if len(meta.runtime_dependencies) > max_runtime_deps:
+        return None
+    if any(dep in HEAVY_NATIVE_DEPS for dep in meta.runtime_dependencies):
+        return None
     if split == "P":
         if meta.first_release_date <= cutoff_date:
             return None
