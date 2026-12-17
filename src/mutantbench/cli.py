@@ -16,7 +16,7 @@ from mutantbench.config import (
     load_selection_config,
 )
 from mutantbench.discover.screening import SplitName, discover_packages
-from mutantbench.discover.snapshot import snapshot_packages
+from mutantbench.discover.snapshot import load_snapshot_manifest, snapshot_packages
 from mutantbench.envs.build import generate_cloudbuild_config
 from mutantbench.envs.lockgen import generate_lockfiles_for_snapshots
 from mutantbench.grade.scoring import grade_suite
@@ -25,9 +25,14 @@ from mutantbench.infra.preflight import parse_quota_payloads, run_gcloud_preflig
 from mutantbench.llm.client import GeminiClient, OfflineStubClient, StubProfile
 from mutantbench.llm.guard import BudgetGuard
 from mutantbench.llm.ledger import SQLiteLedger
+from mutantbench.llm.pilot import run_pilot
 from mutantbench.mutate.engine import generate_mutants
+from mutantbench.mutate.operators import Mutant
 from mutantbench.mutate.sampling import sample_mutants
+from mutantbench.obfuscate.variants import build_task_variants, load_task_variants
 from mutantbench.prompts.builder import PromptSpec, build_prompt, extract_python_code
+from mutantbench.queue.local import LocalQueue
+from mutantbench.queue.worker import ExecutionJob, default_poweroff_hook, run_worker_loop
 from mutantbench.sandbox.runner import (
     DockerSandboxRunner,
     LocalSubprocessSandboxRunner,
@@ -455,6 +460,190 @@ def cmd_select(
                 "mutants_written": mutant_count,
                 "tasks_manifest": str(output_dir / "tasks_manifest.json"),
                 "mutants_jsonl": str(output_dir / "mutants.jsonl"),
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("variants")
+def cmd_variants(
+    tasks_manifest: Path = typer.Option(..., help="tasks_manifest.json from `mb select`."),
+    snapshot_manifest: Path = typer.Option(..., help="snapshot_manifest.json from `mb snapshot`."),
+    output_dir: Path = typer.Option(
+        Path("data/variants"), help="Output directory for task_variants.json and mutants."
+    ),
+    max_obfuscated_per_split: int = typer.Option(100, help="Split O tasks per split (P/C)."),
+) -> None:
+    """Build original + Split O obfuscated task variants with 1:1 mutant parity."""
+    selection = load_selection_config()
+    variants, mutants_written = build_task_variants(
+        tasks_manifest,
+        snapshot_manifest,
+        output_dir,
+        max_obfuscated_per_split=max_obfuscated_per_split,
+        max_mutants=selection.function_filter.max_mutants,
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "variants_total": len(variants),
+                "obfuscated_count": sum(1 for v in variants if v.obfuscated),
+                "mutants_written": mutants_written,
+                "variants_manifest": str(output_dir / "task_variants.json"),
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("pilot")
+def cmd_pilot(
+    variants_manifest: Path = typer.Option(..., help="task_variants.json from `mb variants`."),
+    snapshot_manifest: Path = typer.Option(..., help="snapshot_manifest.json from `mb snapshot`."),
+    output_dir: Path = typer.Option(
+        Path("data/pilot"), help="Output directory for pilot_calibration.json and generations."
+    ),
+    live: bool = typer.Option(
+        False, "--live/--offline", help="Run live Gemini pilot (<=20/model) or offline stub."
+    ),
+    max_tasks_per_model: int = typer.Option(20, help="Pilot tasks per model (R1 cap <= 20)."),
+    models: str = typer.Option(
+        "gemini-2.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash,gemini-4-hydrogen,gemini-4-neon",
+        help="Comma-separated model IDs.",
+    ),
+    ledger_path: Path | None = typer.Option(None, help="Path to SQLite ledger DB."),
+) -> None:
+    """Calibrate p95 thinking/output tokens, cache hit ratio, and parser across models."""
+    pricing = load_pricing_config()
+    models_cfg = load_models_config()
+    budgets = load_budgets_config()
+    ledger = SQLiteLedger(ledger_path or _default_ledger_path())
+    guard = BudgetGuard(pricing, budgets, ledger)
+    model_list = [m.strip() for m in models.split(",") if m.strip()]
+
+    calibs = run_pilot(
+        variants_manifest,
+        snapshot_manifest,
+        output_dir,
+        models=model_list,
+        live=live,
+        ledger=ledger,
+        pricing_cfg=pricing,
+        models_cfg=models_cfg,
+        budgets_cfg=budgets,
+        guard=guard,
+        max_tasks_per_model=max_tasks_per_model,
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "mode": "live" if live else "offline",
+                "calibration_path": str(output_dir / "pilot_calibration.json"),
+                "models": [
+                    {
+                        "model": c.model,
+                        "tasks_run": c.tasks_run,
+                        "parse_success_rate": c.parse_success_rate,
+                        "p95_output_tokens": c.p95_output_tokens,
+                        "cache_hit_ratio": c.cache_hit_ratio,
+                        "total_cost_usd": c.total_cost_usd,
+                    }
+                    for c in calibs
+                ],
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("execute")
+def cmd_execute(
+    generations_jsonl: Path = typer.Option(..., help="generations.jsonl to grade."),
+    variants_manifest: Path = typer.Option(..., help="task_variants.json from `mb variants`."),
+    variant_mutants_jsonl: Path = typer.Option(
+        ..., help="variant_mutants.jsonl from `mb variants`."
+    ),
+    snapshot_manifest: Path = typer.Option(..., help="snapshot_manifest.json from `mb snapshot`."),
+    output_dir: Path = typer.Option(
+        Path("data/results"), help="Output directory for BigQuery-ready JSONL shards."
+    ),
+    sandbox: str = typer.Option("subprocess", help="Sandbox backend: 'subprocess' or 'docker'."),
+    poweroff_on_idle: bool = typer.Option(
+        False, "--poweroff-on-idle/--no-poweroff-on-idle", help="Run sudo poweroff on Spot VM idle."
+    ),
+) -> None:
+    """Execute generated suites inside sandboxes and emit BigQuery-ready JSONL shards."""
+    variants_by_id = {v.variant_id: v for v in load_task_variants(variants_manifest)}
+    snaps = {
+        (s.name, s.version): Path(s.extracted_dir)
+        for s in load_snapshot_manifest(snapshot_manifest)
+    }
+    mutants_by_vid: dict[str, list[Mutant]] = {}
+    for line in variant_mutants_jsonl.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        v = variants_by_id.get(rec["variant_id"])
+        fn_name = v.function_name if v is not None else ""
+        mutants_by_vid.setdefault(rec["variant_id"], []).append(
+            Mutant(
+                mutant_id=rec["mutant_id"],
+                function_name=fn_name,
+                operator=rec["operator"],
+                line=int(rec["line"]),
+                description=rec["description"],
+                mutated_source=rec["mutated_source"],
+            )
+        )
+
+    queue: LocalQueue[ExecutionJob] = LocalQueue()
+    for line in generations_jsonl.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        gen = json.loads(line)
+        variant = variants_by_id.get(gen["variant_id"])
+        if variant is None:
+            continue
+        pkg_root = snaps.get((variant.package, variant.version))
+        if pkg_root is None:
+            continue
+        queue.push(
+            ExecutionJob(
+                generation_id=gen["generation_id"],
+                variant_id=variant.variant_id,
+                task_id=variant.task_id,
+                model=gen["model"],
+                package_dir=pkg_root,
+                module_relpath=variant.module_relpath,
+                function_name=variant.function_name,
+                start_line=variant.start_line,
+                end_line=variant.end_line,
+                test_code=gen["test_code"],
+                mutants=mutants_by_vid.get(variant.variant_id, []),
+            )
+        )
+
+    runner: SandboxRunner = (
+        DockerSandboxRunner(image=os.environ.get("MB_RUNNER_IMAGE", "mb-runner-base:latest"))
+        if sandbox == "docker"
+        else LocalSubprocessSandboxRunner()
+    )
+    summary = run_worker_loop(
+        queue,
+        runner,
+        output_dir,
+        idle_threshold_seconds=0 if not poweroff_on_idle else 600,
+        poll_interval_seconds=1.0,
+        shutdown_hook=default_poweroff_hook if poweroff_on_idle else None,
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "jobs_processed": summary.jobs_processed,
+                "stopped_reason": summary.stopped_reason,
+                "executions_jsonl": str(summary.executions_jsonl),
+                "mutant_results_jsonl": str(summary.mutant_results_jsonl),
             },
             indent=2,
         )
