@@ -22,8 +22,8 @@ resource "google_compute_instance_template" "worker" {
     source_image = "projects/cos-cloud/global/images/family/cos-stable"
     auto_delete  = true
     boot         = true
-    disk_size_gb = 30
-    disk_type    = "pd-balanced"
+    disk_size_gb = var.worker_disk_size_gb
+    disk_type    = var.worker_disk_type
   }
 
   # No access_config block => no external IPv4 address.

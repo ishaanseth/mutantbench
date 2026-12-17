@@ -80,7 +80,7 @@ def budget_status(
 @infra_app.command("preflight")
 def infra_preflight(
     region: str = typer.Option("us-central1", help="GCP region to inspect."),
-    project: str | None = typer.Option(None, help="Optional GCP project ID."),
+    project: str | None = typer.Option("mutantbench-ishaanseth", help="GCP project ID."),
     region_json: Path | None = typer.Option(
         None, help="Offline JSON fixture for `gcloud compute regions describe`."
     ),
@@ -109,12 +109,15 @@ def infra_preflight(
                 "cpus": snap.cpus,
                 "preemptible_cpus": snap.preemptible_cpus,
                 "c2d_cpus": snap.c2d_cpus,
+                "ssd_total_gb": snap.ssd_total_gb,
                 "cpus_all_regions": snap.cpus_all_regions,
                 "usable_vcpu": snap.usable_vcpu,
                 "tier_name": snap.pool_plan.tier_name,
                 "backend": snap.pool_plan.backend,
                 "instance_count": snap.pool_plan.instance_count,
                 "machine_type": snap.pool_plan.machine_type,
+                "recommended_disk_type": snap.recommended_disk_type,
+                "recommended_disk_size_gb": snap.recommended_disk_size_gb,
                 "max_mutants_per_function": snap.pool_plan.max_mutants_per_function,
                 "notes": snap.pool_plan.notes,
             },
@@ -391,7 +394,7 @@ def cmd_build_envs(
     locks_dir: Path = typer.Option(
         Path("data/envs/locks"), help="Output directory for hash-pinned package lockfiles."
     ),
-    project_id: str = typer.Option("mutantbench-prod", help="GCP project ID for image URIs."),
+    project_id: str = typer.Option("mutantbench-ishaanseth", help="GCP project ID for image URIs."),
     dataset_version: str = typer.Option("v0.1-d5", help="Tag for layered mb-envs image."),
     cloudbuild_out: Path = typer.Option(
         Path("data/envs/cloudbuild.envs.yaml"), help="Generated Cloud Build config path."

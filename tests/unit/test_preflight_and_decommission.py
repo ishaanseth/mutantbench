@@ -11,17 +11,23 @@ from mutantbench.infra.decommission import (
     check_always_free_compliance,
     evaluate_decommission_status,
 )
-from mutantbench.infra.preflight import parse_quota_payloads
+from mutantbench.infra.preflight import (
+    DEFAULT_PROJECT_ID,
+    DEFAULT_REGION,
+    DEFAULT_ZONE,
+    parse_quota_payloads,
+)
 from mutantbench.infra.teardown import build_teardown_commands
 from mutantbench.store.bq import load_table_schema
 
 
-def _region_payload(cpus: int, preemptible: int, c2d: int) -> dict[str, object]:
+def _region_payload(cpus: int, preemptible: int, c2d: int, ssd_gb: int = 250) -> dict[str, object]:
     return {
         "quotas": [
             {"metric": "CPUS", "limit": cpus, "usage": 0},
             {"metric": "PREEMPTIBLE_CPUS", "limit": preemptible, "usage": 0},
             {"metric": "C2D_CPUS", "limit": c2d, "usage": 0},
+            {"metric": "SSD_TOTAL_GB", "limit": ssd_gb, "usage": 0},
         ]
     }
 
@@ -90,15 +96,30 @@ def test_teardown_commands_cover_mig_instances_disks_and_cloud_run() -> None:
 
 
 def test_measured_project_quota_selects_8_vcpu_spot_with_headroom() -> None:
+    assert DEFAULT_PROJECT_ID == "mutantbench-ishaanseth"
+    assert DEFAULT_REGION == "us-central1"
+    assert DEFAULT_ZONE == "us-central1-a"
+
     snap = parse_quota_payloads(
-        _region_payload(cpus=200, preemptible=0, c2d=100),
+        _region_payload(cpus=200, preemptible=0, c2d=100, ssd_gb=250),
         _project_payload(all_regions=12),
     )
     assert snap.usable_vcpu == 12
+    assert snap.ssd_total_gb == 250
+    assert snap.recommended_disk_type == "pd-balanced"
+    assert snap.recommended_disk_size_gb == 30
     assert snap.pool_plan.tier_name == "tier_8_vcpu"
     assert snap.pool_plan.instance_count == 1
     assert snap.pool_plan.machine_type == "c2d-highcpu-8"
     assert snap.pool_plan.max_mutants_per_function == 40
+
+    # Scales to c2d-highcpu-32 only once CPUS_ALL_REGIONS >= 32
+    snap_32 = parse_quota_payloads(
+        _region_payload(cpus=200, preemptible=0, c2d=100, ssd_gb=250),
+        _project_payload(all_regions=32),
+    )
+    assert snap_32.pool_plan.machine_type == "c2d-highcpu-32"
+    assert snap_32.pool_plan.instance_count == 1
 
 
 def test_all_8_bigquery_schemas_define_partition_and_cluster_fields() -> None:

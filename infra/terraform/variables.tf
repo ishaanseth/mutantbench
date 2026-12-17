@@ -1,6 +1,7 @@
 variable "project_id" {
   description = "Dedicated GCP project ID for MutantBench."
   type        = string
+  default     = "mutantbench-ishaanseth"
 }
 
 variable "project_number" {
@@ -48,4 +49,26 @@ variable "worker_target_size" {
   description = "Initial MIG size (keep 0 until kill switch is deployed and preflight passes)."
   type        = number
   default     = 0
+}
+
+variable "worker_disk_type" {
+  description = "Boot disk type for Spot workers (pd-balanced or pd-standard)."
+  type        = string
+  default     = "pd-balanced"
+
+  validation {
+    condition     = contains(["pd-balanced", "pd-standard"], var.worker_disk_type)
+    error_message = "worker_disk_type must be pd-balanced or pd-standard."
+  }
+}
+
+variable "worker_disk_size_gb" {
+  description = "Boot disk size in GB for Spot workers (capped at <= 50 GB)."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.worker_disk_size_gb >= 20 && var.worker_disk_size_gb <= 50
+    error_message = "worker_disk_size_gb must be between 20 and 50 GB."
+  }
 }

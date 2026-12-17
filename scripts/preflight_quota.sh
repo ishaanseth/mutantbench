@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+PROJECT="${GCP_PROJECT_ID:-mutantbench-ishaanseth}"
 REGION="${GCP_REGION:-us-central1}"
-PROJECT="${GCP_PROJECT_ID:-}"
+ZONES="${GCP_ZONES:-${REGION}-a,${REGION}-b,${REGION}-c,${REGION}-f}"
 
 if ! command -v gcloud >/dev/null 2>&1; then
   echo "ERROR: gcloud CLI is not installed or not on PATH." >&2
@@ -10,48 +11,64 @@ if ! command -v gcloud >/dev/null 2>&1; then
   exit 1
 fi
 
-PROJECT_FLAG=()
-if [[ -n "${PROJECT}" ]]; then
-  PROJECT_FLAG=(--project "${PROJECT}")
+if ! command -v jq >/dev/null 2>&1; then
+  echo "ERROR: jq is required to parse gcloud JSON output." >&2
+  exit 1
 fi
 
-echo "==> Inspecting regional quotas in ${REGION}"
-REGION_JSON=$(gcloud compute regions describe "${REGION}" "${PROJECT_FLAG[@]}" --format="json(quotas)")
-echo "==> Inspecting project-wide CPU quotas"
-PROJECT_JSON=$(gcloud compute project-info describe "${PROJECT_FLAG[@]}" --format="json(quotas)")
+echo "==> Inspecting regional quotas in ${REGION} (project: ${PROJECT})"
+# Note: `describe` subcommands reject --filter; parse --format=json with jq.
+REGION_JSON=$(gcloud compute regions describe "${REGION}" --project="${PROJECT}" --format=json)
 
-python3 - "${REGION}" "${REGION_JSON}" "${PROJECT_JSON}" <<'PY'
-import json, sys
+echo "==> Inspecting project-wide CPU quotas (project: ${PROJECT})"
+PROJECT_JSON=$(gcloud compute project-info describe --project="${PROJECT}" --format=json)
 
-region = sys.argv[1]
-region_q = {q["metric"]: int(q["limit"] - q["usage"]) for q in json.loads(sys.argv[2]).get("quotas", [])}
-project_q = {q["metric"]: int(q["limit"] - q["usage"]) for q in json.loads(sys.argv[3]).get("quotas", [])}
+echo "==> Checking c2d-highcpu availability across zones: ${ZONES}"
+MACHINES_JSON=$(gcloud compute machine-types list \
+  --project="${PROJECT}" \
+  --zones="${ZONES}" \
+  --filter="name:(c2d-highcpu-8 c2d-highcpu-16 c2d-highcpu-32)" \
+  --format=json)
 
-cpus = region_q.get("CPUS", 0)
-preempt = region_q.get("PREEMPTIBLE_CPUS", 0)
-c2d = region_q.get("C2D_CPUS", 0)
-all_reg = project_q.get("CPUS_ALL_REGIONS", 0)
-spot_base = preempt if preempt > 0 else cpus
-usable = max(min(spot_base, c2d, all_reg), 0)
+jq -n \
+  --arg project "${PROJECT}" \
+  --arg region "${REGION}" \
+  --argjson reg "${REGION_JSON}" \
+  --argjson proj "${PROJECT_JSON}" \
+  --argjson mt "${MACHINES_JSON}" '
+  def avail($arr; $metric):
+    (($arr.quotas // []) | map(select(.metric == $metric)) | first)
+    | if . == null then 0 else ((.limit - .usage) | floor | if . < 0 then 0 else . end) end;
 
-if usable >= 64:
-    tier = "2 x c2d-highcpu-32 Spot (max_mutants=40)"
-elif usable >= 32:
-    tier = "1 x c2d-highcpu-32 Spot (max_mutants=40)"
-elif usable >= 16:
-    tier = "2 x c2d-highcpu-8 Spot (max_mutants=40)"
-elif usable >= 8:
-    tier = "1 x c2d-highcpu-8 Spot (max_mutants=40)"
-else:
-    tier = "Cloud Run Jobs fallback (max_mutants=25)"
-
-print(json.dumps({
-    "region": region,
-    "CPUS": cpus,
-    "PREEMPTIBLE_CPUS": preempt,
-    "C2D_CPUS": c2d,
-    "CPUS_ALL_REGIONS": all_reg,
-    "usable_vcpu": usable,
-    "selected_tier": tier,
-}, indent=2))
-PY
+  (avail($reg; "CPUS")) as $cpus
+  | (avail($reg; "PREEMPTIBLE_CPUS")) as $preempt
+  | (avail($reg; "C2D_CPUS")) as $c2d
+  | (avail($reg; "SSD_TOTAL_GB")) as $ssd_gb
+  | (avail($proj; "CPUS_ALL_REGIONS")) as $all_reg
+  | (if $preempt > 0 then $preempt else $cpus end) as $spot_base
+  | ([$spot_base, $c2d, $all_reg] | min) as $usable
+  | (if $usable >= 64 then {tier: "tier_64_vcpu", pool: "2 x c2d-highcpu-32 Spot", machine_type: "c2d-highcpu-32", instances: 2, max_mutants: 40}
+     elif $usable >= 32 then {tier: "tier_32_vcpu", pool: "1 x c2d-highcpu-32 Spot", machine_type: "c2d-highcpu-32", instances: 1, max_mutants: 40}
+     elif $usable >= 16 then {tier: "tier_16_vcpu", pool: "2 x c2d-highcpu-8 Spot", machine_type: "c2d-highcpu-8", instances: 2, max_mutants: 40}
+     elif $usable >= 8 then {tier: "tier_8_vcpu", pool: "1 x c2d-highcpu-8 Spot", machine_type: "c2d-highcpu-8", instances: 1, max_mutants: 40}
+     else {tier: "fallback_cloud_run_jobs", pool: "Cloud Run Jobs fallback", machine_type: null, instances: 0, max_mutants: 25}
+     end) as $plan
+  | (if $ssd_gb >= ($plan.instances * 30) then "pd-balanced" else "pd-standard" end) as $disk_type
+  | {
+      project_id: $project,
+      region: $region,
+      CPUS: $cpus,
+      PREEMPTIBLE_CPUS: $preempt,
+      C2D_CPUS: $c2d,
+      SSD_TOTAL_GB: $ssd_gb,
+      CPUS_ALL_REGIONS: $all_reg,
+      usable_vcpu: $usable,
+      selected_tier: $plan.tier,
+      selected_pool: $plan.pool,
+      machine_type: $plan.machine_type,
+      instance_count: $plan.instances,
+      recommended_disk: ($disk_type + " (30 GB)"),
+      max_mutants_per_function: $plan.max_mutants,
+      c2d_zones_available: ($mt | group_by(.name) | map({(.[0].name): map(.zone | split("/") | last)}) | add // {})
+    }
+'
