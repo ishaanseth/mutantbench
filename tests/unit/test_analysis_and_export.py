@@ -161,3 +161,94 @@ def test_pareto_analysis_leaderboard_export_and_pypi_rss_parser(tmp_path: Path) 
       <item><title>second-pkg 0.1.0</title><link>https://pypi.org/project/second-pkg/0.1.0/</link></item>
     </channel></rss>"""
     assert parse_pypi_rss_xml(rss) == ["freshpkg", "second-pkg"]
+
+
+def test_analyze_wires_generations_cost_did_sequential_cs_and_router(tmp_path: Path) -> None:
+    variants: list[dict[str, object]] = []
+    gens: list[dict[str, object]] = []
+    execs: list[dict[str, object]] = []
+    simple_src = "def f(a: int) -> int:\n    return a + 1\n"
+    hard_src = (
+        "def f(a: int, b: int) -> int:\n"
+        "    total = 0\n"
+        "    for i in range(a):\n"
+        "        if i % 2 == 0 and b > 0:\n"
+        "            total += i\n"
+        "    return total\n"
+    )
+    gid = 0
+    for idx in range(12):
+        split = "C" if idx < 6 else "P"
+        pkg = f"pkg_{split.lower()}_{idx}"
+        tid = f"{pkg}==0.1.0:m.py:f"
+        src = hard_src if idx % 2 == 0 else simple_src
+        for obf in (False, True):
+            vid = f"{tid}::{'obf' if obf else 'orig'}"
+            variants.append(
+                {
+                    "variant_id": vid,
+                    "task_id": tid,
+                    "package": pkg,
+                    "version": "0.1.0",
+                    "split": "O" if obf else split,
+                    "obfuscated": obf,
+                    "module_relpath": "m.py",
+                    "function_name": "fn_0" if obf else "f",
+                    "original_function_name": "f",
+                    "start_line": 1,
+                    "end_line": 6,
+                    "module_source": src,
+                    "mutants_sampled": 10,
+                }
+            )
+            for model, unit_cost in (("m_cheap", 0.002), ("m_strong", 0.020)):
+                gid += 1
+                gen_id = f"g-{gid}"
+                gens.append(
+                    {
+                        "generation_id": gen_id,
+                        "task_id": tid,
+                        "variant_id": vid,
+                        "model": model,
+                        "cost_usd": unit_cost,
+                    }
+                )
+                if model == "m_strong":
+                    kill = 0.90 if not obf else (0.70 if split == "C" else 0.85)
+                else:
+                    kill = 0.50 if not obf else (0.35 if split == "C" else 0.45)
+                execs.append(
+                    {
+                        "generation_id": gen_id,
+                        "variant_id": vid,
+                        "task_id": tid,
+                        "model": model,
+                        "valid": True,
+                        "line_coverage": 0.95,
+                        "raw_kill_rate": kill,
+                        "sandbox_startup_ms": 120,
+                    }
+                )
+
+    v_path = tmp_path / "task_variants.json"
+    g_path = tmp_path / "generations.jsonl"
+    e_path = tmp_path / "executions.jsonl"
+    v_path.write_text(json.dumps(variants), encoding="utf-8")
+    g_path.write_text("\n".join(json.dumps(r) for r in gens) + "\n", encoding="utf-8")
+    e_path.write_text("\n".join(json.dumps(r) for r in execs) + "\n", encoding="utf-8")
+
+    rep = analyze_executions_jsonl(
+        e_path,
+        tmp_path / "report.json",
+        generations_jsonl_path=g_path,
+        variants_manifest_path=v_path,
+        n_boot=200,
+    )
+    by_m = {row["model"]: row for row in rep["leaderboard"]}
+    assert by_m["m_cheap"]["cost_per_100_tasks_usd"] == 0.2
+    assert by_m["m_strong"]["cost_per_100_tasks_usd"] == 2.0
+    assert by_m["m_strong"]["contamination_did"] is not None
+    assert by_m["m_strong"]["contamination_did"] > 0.10
+    assert "m_cheap_vs_m_strong" in rep["sequential_comparisons"]
+    assert rep["router"] is not None
+    assert rep["runtime_stats"]["total_executions"] == len(execs)

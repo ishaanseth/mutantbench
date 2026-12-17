@@ -1,0 +1,16 @@
+.git
+.venv
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+.env
+infra/terraform/.terraform
+infra/terraform/*.tfstate*
+infra/terraform/terraform.tfvars
+data/*
+!data/envs/
+data/envs/*
+!data/envs/locks/
+!data/envs/locks/**
+!data/envs/cloudbuild.envs.yaml

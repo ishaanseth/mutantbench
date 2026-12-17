@@ -83,3 +83,31 @@ def test_docker_runner_extracts_coverage_marker_and_kills_on_timeout() -> None:
     assert res_to.timed_out is True
     assert res_to.returncode == 124
     assert any(c[:2] == ["docker", "kill"] for c in calls)
+
+
+def test_docker_runner_uses_env_python_and_src_pythonpath(tmp_path: Path) -> None:
+    pkg = tmp_path / "src_pkg"
+    (pkg / "src" / "demo").mkdir(parents=True)
+    (pkg / "src" / "demo" / "__init__.py").write_text("", encoding="utf-8")
+
+    runner = DockerSandboxRunner(
+        image="mb-envs:v1",
+        limits=SandboxLimits(runtime="runc", timeout_seconds=5),
+    )
+    captured: list[list[str]] = []
+
+    def _fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        captured.append(cmd)
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="1 passed\n", stderr="")
+
+    with patch("mutantbench.sandbox.runner.subprocess.run", side_effect=_fake_run):
+        res = runner.run_pytest(
+            package_dir=pkg,
+            test_code="def test_ok(): assert True\n",
+            env_name="more-itertools-10.1.0",
+        )
+    assert res.returncode == 0
+    assert len(captured) == 1
+    cmd = captured[0]
+    assert "PYTHONPATH=/work/pkg/src:/work/pkg" in cmd
+    assert any("/envs/more-itertools-10.1.0/bin/python" in tok for tok in cmd)

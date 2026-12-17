@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 _CODE_FENCE_RE = re.compile(r"```(?:python)?\s*\n(.*?)```", re.DOTALL)
+_UNCLOSED_FENCE_RE = re.compile(r"```(?:python)?\s*\n(.*)", re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -85,9 +87,37 @@ def build_prompt(spec: PromptSpec, template_name: str = "system_v1.txt") -> Buil
     )
 
 
+def _salvage_truncated_python(code: str) -> str:
+    """Return ``code`` if valid Python, else trim a truncated tail back to the last valid test."""
+    stripped = code.strip()
+    if not stripped:
+        return "\n"
+    try:
+        ast.parse(stripped)
+        return stripped + "\n"
+    except SyntaxError:
+        pass
+
+    lines = stripped.splitlines()
+    max_trim = min(25, max(0, len(lines) - 1))
+    for trim in range(1, max_trim + 1):
+        prefix = "\n".join(lines[:-trim]).rstrip()
+        if not prefix or "def test_" not in prefix:
+            break
+        try:
+            ast.parse(prefix)
+            return prefix + "\n"
+        except SyntaxError:
+            continue
+    return stripped + "\n"
+
+
 def extract_python_code(response_text: str) -> str:
-    """Extract Python source code from a fenced markdown block or raw model response."""
+    """Extract Python source code from a closed/unclosed markdown block or raw model response."""
     match = _CODE_FENCE_RE.search(response_text)
     if match:
-        return match.group(1).strip() + "\n"
-    return response_text.strip() + "\n"
+        return _salvage_truncated_python(match.group(1))
+    unclosed = _UNCLOSED_FENCE_RE.search(response_text)
+    if unclosed:
+        return _salvage_truncated_python(unclosed.group(1))
+    return _salvage_truncated_python(response_text)

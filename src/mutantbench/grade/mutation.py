@@ -30,6 +30,7 @@ def execute_mutants(
     test_code: str,
     mutants: list[Mutant],
     per_mutant_timeout_seconds: int = 15,
+    env_name: str | None = None,
 ) -> list[MutantRunResult]:
     """Run generated test suite against each mutant and record killed/survived/timeout."""
     results: list[MutantRunResult] = []
@@ -42,6 +43,7 @@ def execute_mutants(
             collect_coverage=False,
             fail_fast=True,
             timeout_seconds=per_mutant_timeout_seconds,
+            env_name=env_name,
         )
         if res.timed_out:
             outcome: MutantOutcome = "timeout"

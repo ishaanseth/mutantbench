@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -40,6 +41,7 @@ def generate_lockfiles_for_snapshots(
     *,
     python_version: str = "3.11",
     offline_sdist: bool = True,
+    skip_unresolvable: bool = True,
 ) -> list[LockedEnvSpec]:
     """Generate hash-pinned lockfiles per snapshotted package plus `locks_root/manifest.json`."""
     snapshots: list[SnapshottedPackage] = load_snapshot_manifest(snapshot_manifest_path)
@@ -64,22 +66,35 @@ def generate_lockfiles_for_snapshots(
         else:
             if uv_bin is None:
                 raise FileNotFoundError("uv binary not found on PATH for online lock compilation")
-            subprocess.run(
-                [
-                    uv_bin,
-                    "pip",
-                    "compile",
-                    str(req_in),
-                    "--generate-hashes",
-                    "--python-version",
-                    python_version,
-                    "-o",
-                    str(req_txt),
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
+            try:
+                subprocess.run(
+                    [
+                        uv_bin,
+                        "pip",
+                        "compile",
+                        str(req_in),
+                        "--generate-hashes",
+                        "--python-version",
+                        python_version,
+                        "--python-platform",
+                        "x86_64-unknown-linux-gnu",
+                        "-o",
+                        str(req_txt),
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+            except subprocess.CalledProcessError as exc:
+                if not skip_unresolvable:
+                    raise
+                print(
+                    f"WARNING: skipping unresolvable package {snap.name}=={snap.version}: "
+                    f"{(exc.stderr or '').strip()[:200]}",
+                    file=sys.stderr,
+                )
+                shutil.rmtree(pkg_lock_dir, ignore_errors=True)
+                continue
 
         locked.append(
             LockedEnvSpec(

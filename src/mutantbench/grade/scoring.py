@@ -105,6 +105,7 @@ def grade_suite(
     killable_mutant_ids: set[str] | None = None,
     flakiness_runs: int = 3,
     per_mutant_timeout_seconds: int = 15,
+    env_name: str | None = None,
 ) -> SuiteGradeReport:
     """Execute the 3-stage grading pipeline: validity gate -> coverage -> mutation."""
     sandbox_unmutated = _with_reexport_alias(
@@ -121,6 +122,7 @@ def grade_suite(
         unmutated_module_source=sandbox_unmutated,
         original_function_name=original_function_name,
         flakiness_runs=flakiness_runs,
+        env_name=env_name,
     )
     if not validity.valid:
         empty_cov = FunctionCoverage(0.0, 0.0, 0, 0, 0, 0)
@@ -139,6 +141,7 @@ def grade_suite(
         start_line=start_line,
         end_line=end_line,
         unmutated_module_source=sandbox_unmutated,
+        env_name=env_name,
     )
     sandbox_mutants = [
         Mutant(
@@ -165,6 +168,7 @@ def grade_suite(
         test_code=test_code,
         mutants=sandbox_mutants,
         per_mutant_timeout_seconds=per_mutant_timeout_seconds,
+        env_name=env_name,
     )
     return compute_scores(
         validity=validity,

@@ -76,3 +76,34 @@ def test_obfuscator_strips_docstrings_renames_symbols_and_preserves_behavior() -
         (1, 5, 3.0),
         (10, 11, 1.0),
     ]
+
+
+def test_obfuscator_preserves_external_keyword_args_and_renames_recursive_kwargs() -> None:
+    source = """
+from dataclasses import dataclass
+
+@dataclass
+class Disclosure:
+    title: str
+    count: int
+
+def make_disclosure(title: str, n: int) -> Disclosure:
+    if n <= 0:
+        count = 0
+        return Disclosure(title=title, count=count)
+    prev = make_disclosure(title=title, n=n - 1)
+    count = prev.count + 1
+    return Disclosure(title=title, count=count)
+"""
+    obf = obfuscate_function(source, "make_disclosure")
+    assert obf.obfuscated_function == "fn_0"
+    assert "Disclosure(title=arg_0, count=" in obf.obfuscated_source
+    assert "fn_0(arg_0=arg_0, arg_1=" in obf.obfuscated_source
+
+    ns: dict[str, object] = {}
+    exec(compile(obf.obfuscated_source, "<obf_kw>", "exec"), ns)
+    fn_0 = ns["fn_0"]
+    disclosure_cls = ns["Disclosure"]
+    assert callable(fn_0)
+    assert callable(disclosure_cls)
+    assert fn_0("ok", 3) == disclosure_cls(title="ok", count=3)

@@ -54,6 +54,33 @@ class _ObfuscateTransformer(cst.CSTTransformer):
         self.target_function = target_function
         self.symbol_map = symbol_map
         self._in_target = False
+        self._call_stack: list[str | None] = []
+
+    def visit_Import(self, node: cst.Import) -> bool:
+        return False
+
+    def visit_ImportFrom(self, node: cst.ImportFrom) -> bool:
+        return False
+
+    def visit_Call(self, node: cst.Call) -> bool:
+        callee = node.func.value if isinstance(node.func, cst.Name) else None
+        self._call_stack.append(callee)
+        return True
+
+    def leave_Call(self, original_node: cst.Call, updated_node: cst.Call) -> cst.Call:
+        if self._call_stack:
+            self._call_stack.pop()
+        return updated_node
+
+    def leave_Arg(self, original_node: cst.Arg, updated_node: cst.Arg) -> cst.Arg:
+        if original_node.keyword is None:
+            return updated_node
+        if self._in_target and self._call_stack and self._call_stack[-1] == self.target_function:
+            kw = original_node.keyword.value
+            mapped = self.symbol_map.get(kw, kw)
+            return updated_node.with_changes(keyword=cst.Name(mapped))
+        # Preserve external callee keyword names (e.g. Disclosure(title=loc_2)).
+        return updated_node.with_changes(keyword=original_node.keyword)
 
     def leave_TrailingWhitespace(
         self,

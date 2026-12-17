@@ -14,6 +14,7 @@ class CloudBuildPlan:
     envs_image_uri: str
     config_path: Path
     submit_command: str
+    worker_image_uri: str = ""
 
 
 def image_uri(project_id: str, image_name: str, tag: str, region: str = "us-central1") -> str:
@@ -28,9 +29,10 @@ def generate_cloudbuild_config(
     locks_rel_dir: str = "envs/locks",
     region: str = "us-central1",
 ) -> CloudBuildPlan:
-    """Emit a Cloud Build YAML that layers all pinned `/envs/<pkg>-<ver>` venvs into one image."""
+    """Emit a Cloud Build YAML for runner-base, layered `/envs`, and COS Spot worker images."""
     base_uri = image_uri(project_id, "mb-runner-base", "latest", region=region)
     envs_uri = image_uri(project_id, "mb-envs", dataset_version, region=region)
+    worker_uri = image_uri(project_id, "mb-worker", dataset_version, region=region)
 
     config = {
         "steps": [
@@ -62,8 +64,20 @@ def generate_cloudbuild_config(
                     ".",
                 ],
             },
+            {
+                "name": "gcr.io/cloud-builders/docker",
+                "id": "build-worker-orchestrator",
+                "args": [
+                    "build",
+                    "-f",
+                    "docker/worker.Dockerfile",
+                    "-t",
+                    worker_uri,
+                    ".",
+                ],
+            },
         ],
-        "images": [base_uri, envs_uri],
+        "images": [base_uri, envs_uri, worker_uri],
         "options": {"machineType": "E2_HIGHCPU_8"},
     }
 
@@ -79,4 +93,5 @@ def generate_cloudbuild_config(
         envs_image_uri=envs_uri,
         config_path=output_path,
         submit_command=submit_cmd,
+        worker_image_uri=worker_uri,
     )

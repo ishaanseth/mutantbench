@@ -88,6 +88,7 @@ def measure_function_coverage(
     end_line: int,
     unmutated_module_source: str | None = None,
     timeout_seconds: int = 20,
+    env_name: str | None = None,
 ) -> FunctionCoverage:
     res = runner.run_pytest(
         package_dir=package_dir,
@@ -97,6 +98,7 @@ def measure_function_coverage(
         collect_coverage=True,
         fail_fast=False,
         timeout_seconds=timeout_seconds,
+        env_name=env_name,
     )
     if res.returncode != 0 or not res.coverage_json:
         return FunctionCoverage(0.0, 0.0, 0, 0, 0, 0)

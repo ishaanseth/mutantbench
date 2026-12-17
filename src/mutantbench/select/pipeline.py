@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import ast
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from mutantbench.config import FunctionFilterConfig
 from mutantbench.discover.snapshot import SnapshottedPackage, load_snapshot_manifest
+from mutantbench.envs.lockgen import env_dir_name
 from mutantbench.grade.coverage import parse_function_coverage
 from mutantbench.mutate.engine import generate_mutants
 from mutantbench.mutate.sampling import sample_mutants
@@ -68,6 +70,91 @@ def _list_top_level_functions(source: str) -> list[str]:
     ]
 
 
+def _select_for_snapshot(
+    snap: SnapshottedPackage,
+    *,
+    filter_cfg: FunctionFilterConfig,
+    runner: SandboxRunner,
+    seed: int,
+    timeout_seconds: int,
+) -> tuple[list[SelectedTask], list[dict[str, object]]]:
+    pkg_root = Path(snap.extracted_dir)
+    if not pkg_root.is_dir():
+        return [], []
+
+    cov_run = runner.run_pytest(
+        package_dir=pkg_root,
+        test_code=None,
+        collect_coverage=True,
+        fail_fast=False,
+        timeout_seconds=timeout_seconds,
+        env_name=env_dir_name(snap.name, snap.version),
+    )
+    if cov_run.returncode != 0 or not cov_run.coverage_json:
+        return [], []
+
+    pkg_tasks: list[SelectedTask] = []
+    mutant_records: list[dict[str, object]] = []
+    for mod_path in discover_source_modules(pkg_root):
+        if len(pkg_tasks) >= filter_cfg.max_tasks_per_package:
+            break
+        source = mod_path.read_text(encoding="utf-8")
+        relpath = mod_path.relative_to(pkg_root).as_posix()
+
+        for fn_name in _list_top_level_functions(source):
+            if len(pkg_tasks) >= filter_cfg.max_tasks_per_package:
+                break
+            metrics = analyze_function(source, fn_name, filter_cfg)
+            if not metrics.eligible:
+                continue
+
+            fn_cov = parse_function_coverage(
+                cov_run.coverage_json,
+                module_relpath=relpath,
+                start_line=metrics.start_line,
+                end_line=metrics.end_line,
+            )
+            if not meets_reference_coverage(fn_cov.line_coverage, filter_cfg):
+                continue
+
+            all_mutants = generate_mutants(source, fn_name)
+            if len(all_mutants) < filter_cfg.min_mutants:
+                continue
+            sampled = sample_mutants(all_mutants, max_mutants=filter_cfg.max_mutants, seed=seed)
+
+            task_id = f"{snap.name}=={snap.version}:{relpath}:{fn_name}"
+            pkg_tasks.append(
+                SelectedTask(
+                    task_id=task_id,
+                    package=snap.name,
+                    version=snap.version,
+                    split=snap.split,
+                    module_relpath=relpath,
+                    function_name=fn_name,
+                    start_line=metrics.start_line,
+                    end_line=metrics.end_line,
+                    loc=metrics.loc,
+                    cyclomatic_complexity=metrics.cyclomatic_complexity,
+                    reference_line_coverage=fn_cov.line_coverage,
+                    reference_branch_coverage=fn_cov.branch_coverage,
+                    mutants_total=len(all_mutants),
+                    mutants_sampled=len(sampled),
+                )
+            )
+            for m in sampled:
+                mutant_records.append(
+                    {
+                        "task_id": task_id,
+                        "mutant_id": m.mutant_id,
+                        "operator": m.operator,
+                        "line": m.line,
+                        "description": m.description,
+                        "mutated_source": m.mutated_source,
+                    }
+                )
+    return pkg_tasks, mutant_records
+
+
 def select_tasks_from_snapshots(
     snapshot_manifest_path: Path,
     output_dir: Path,
@@ -76,97 +163,47 @@ def select_tasks_from_snapshots(
     runner: SandboxRunner,
     seed: int = 42,
     timeout_seconds: int = 60,
+    workers: int = 1,
 ) -> tuple[list[SelectedTask], int]:
     """Select eligible functions across snapshotted packages using one coverage pass per package."""
     snapshots: list[SnapshottedPackage] = load_snapshot_manifest(snapshot_manifest_path)
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    if workers <= 1:
+        per_snap = [
+            _select_for_snapshot(
+                snap,
+                filter_cfg=filter_cfg,
+                runner=runner,
+                seed=seed,
+                timeout_seconds=timeout_seconds,
+            )
+            for snap in snapshots
+        ]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            per_snap = list(
+                pool.map(
+                    lambda snap: _select_for_snapshot(
+                        snap,
+                        filter_cfg=filter_cfg,
+                        runner=runner,
+                        seed=seed,
+                        timeout_seconds=timeout_seconds,
+                    ),
+                    snapshots,
+                )
+            )
+
     selected_tasks: list[SelectedTask] = []
     mutants_written = 0
     mutants_jsonl = output_dir / "mutants.jsonl"
-
     with mutants_jsonl.open("w", encoding="utf-8") as mfh:
-        for snap in snapshots:
-            pkg_root = Path(snap.extracted_dir)
-            if not pkg_root.is_dir():
-                continue
-
-            # Single coverage pass over the package's shipped reference test suite.
-            cov_run = runner.run_pytest(
-                package_dir=pkg_root,
-                test_code=None,
-                collect_coverage=True,
-                fail_fast=False,
-                timeout_seconds=timeout_seconds,
-            )
-            if cov_run.returncode != 0 or not cov_run.coverage_json:
-                continue
-
-            pkg_tasks = 0
-            for mod_path in discover_source_modules(pkg_root):
-                if pkg_tasks >= filter_cfg.max_tasks_per_package:
-                    break
-                source = mod_path.read_text(encoding="utf-8")
-                relpath = mod_path.relative_to(pkg_root).as_posix()
-
-                for fn_name in _list_top_level_functions(source):
-                    if pkg_tasks >= filter_cfg.max_tasks_per_package:
-                        break
-                    metrics = analyze_function(source, fn_name, filter_cfg)
-                    if not metrics.eligible:
-                        continue
-
-                    fn_cov = parse_function_coverage(
-                        cov_run.coverage_json,
-                        module_relpath=relpath,
-                        start_line=metrics.start_line,
-                        end_line=metrics.end_line,
-                    )
-                    if not meets_reference_coverage(fn_cov.line_coverage, filter_cfg):
-                        continue
-
-                    all_mutants = generate_mutants(source, fn_name)
-                    if len(all_mutants) < filter_cfg.min_mutants:
-                        continue
-                    sampled = sample_mutants(
-                        all_mutants, max_mutants=filter_cfg.max_mutants, seed=seed
-                    )
-
-                    task_id = f"{snap.name}=={snap.version}:{relpath}:{fn_name}"
-                    selected_tasks.append(
-                        SelectedTask(
-                            task_id=task_id,
-                            package=snap.name,
-                            version=snap.version,
-                            split=snap.split,
-                            module_relpath=relpath,
-                            function_name=fn_name,
-                            start_line=metrics.start_line,
-                            end_line=metrics.end_line,
-                            loc=metrics.loc,
-                            cyclomatic_complexity=metrics.cyclomatic_complexity,
-                            reference_line_coverage=fn_cov.line_coverage,
-                            reference_branch_coverage=fn_cov.branch_coverage,
-                            mutants_total=len(all_mutants),
-                            mutants_sampled=len(sampled),
-                        )
-                    )
-                    for m in sampled:
-                        mfh.write(
-                            json.dumps(
-                                {
-                                    "task_id": task_id,
-                                    "mutant_id": m.mutant_id,
-                                    "operator": m.operator,
-                                    "line": m.line,
-                                    "description": m.description,
-                                    "mutated_source": m.mutated_source,
-                                }
-                            )
-                            + "\n"
-                        )
-                        mutants_written += 1
-                    pkg_tasks += 1
+        for tasks_chunk, muts_chunk in per_snap:
+            selected_tasks.extend(tasks_chunk)
+            for rec in muts_chunk:
+                mfh.write(json.dumps(rec) + "\n")
+                mutants_written += 1
 
     manifest_path = output_dir / "tasks_manifest.json"
     manifest_path.write_text(

@@ -20,13 +20,17 @@ from mutantbench.discover.pypi import fetch_pypi_rss_candidates
 from mutantbench.discover.screening import SplitName, discover_packages
 from mutantbench.discover.snapshot import load_snapshot_manifest, snapshot_packages
 from mutantbench.envs.build import generate_cloudbuild_config
-from mutantbench.envs.lockgen import generate_lockfiles_for_snapshots
+from mutantbench.envs.lockgen import env_dir_name, generate_lockfiles_for_snapshots
 from mutantbench.export.hf_dataset import export_dataset_release
 from mutantbench.export.leaderboard import export_leaderboard_from_analysis
 from mutantbench.grade.scoring import grade_suite
 from mutantbench.infra.decommission import evaluate_decommission_status
 from mutantbench.infra.preflight import parse_quota_payloads, run_gcloud_preflight
-from mutantbench.llm.batch import generate_batch_for_variants
+from mutantbench.llm.batch import (
+    collect_batch_job,
+    generate_batch_for_variants,
+    submit_batch_jsonl,
+)
 from mutantbench.llm.client import GeminiClient, OfflineStubClient, StubProfile
 from mutantbench.llm.guard import BudgetGuard
 from mutantbench.llm.ledger import SQLiteLedger
@@ -451,6 +455,7 @@ def cmd_build_envs(
                 "locks_manifest": str(locks_dir / "manifest.json"),
                 "cloudbuild_config": str(plan.config_path),
                 "envs_image_uri": plan.envs_image_uri,
+                "worker_image_uri": plan.worker_image_uri,
                 "submit_command": plan.submit_command,
             },
             indent=2,
@@ -465,6 +470,7 @@ def cmd_select(
         Path("data/selected"), help="Output directory for tasks_manifest.json and mutants.jsonl."
     ),
     sandbox: str = typer.Option("subprocess", help="Sandbox backend: 'subprocess' or 'docker'."),
+    workers: int = typer.Option(1, help="Parallel worker threads (use 6 on c2d-highcpu-8 Spot)."),
 ) -> None:
     """Run AST filter, single-pass reference coverage, and mutant generation across snapshots."""
     selection = load_selection_config()
@@ -478,6 +484,7 @@ def cmd_select(
         output_dir,
         filter_cfg=selection.function_filter,
         runner=runner,
+        workers=workers,
     )
     typer.echo(
         json.dumps(
@@ -595,6 +602,7 @@ def cmd_execute(
         Path("data/results"), help="Output directory for BigQuery-ready JSONL shards."
     ),
     sandbox: str = typer.Option("subprocess", help="Sandbox backend: 'subprocess' or 'docker'."),
+    workers: int = typer.Option(1, help="Parallel worker threads (use 6 on c2d-highcpu-8 Spot)."),
     poweroff_on_idle: bool = typer.Option(
         False, "--poweroff-on-idle/--no-poweroff-on-idle", help="Run sudo poweroff on Spot VM idle."
     ),
@@ -649,6 +657,7 @@ def cmd_execute(
                 mutants=mutants_by_vid.get(variant.variant_id, []),
                 unmutated_module_source=variant.module_source,
                 original_function_name=variant.original_function_name,
+                env_name=env_dir_name(variant.package, variant.version),
             )
         )
 
@@ -664,6 +673,7 @@ def cmd_execute(
         idle_threshold_seconds=0 if not poweroff_on_idle else 600,
         poll_interval_seconds=1.0,
         shutdown_hook=default_poweroff_hook if poweroff_on_idle else None,
+        workers=workers,
     )
     typer.echo(
         json.dumps(
@@ -683,10 +693,16 @@ def cmd_generate(
     variants_manifest: Path = typer.Option(..., help="task_variants.json from `mb variants`."),
     snapshot_manifest: Path = typer.Option(..., help="snapshot_manifest.json from `mb snapshot`."),
     model: str = typer.Option("gemini-3.1-flash-lite", help="Target Gemini model ID."),
-    split: str = typer.Option("P", help="Split filter: P | C | O | ALL."),
+    split: str = typer.Option("P", help="Split filter: P | C | O | ALL | PANEL."),
     output_dir: Path = typer.Option(Path("data/batches"), help="Output dir for Batch JSONL."),
     pilot_calibration: Path | None = typer.Option(
         None, help="Optional pilot_calibration.json for p95 output token estimate."
+    ),
+    samples_k: int | None = typer.Option(
+        None, help="Override samples per variant (defaults to models.yaml for PANEL, else 1)."
+    ),
+    max_variants: int | None = typer.Option(
+        None, help="Optional deterministic package-stratified variant cap."
     ),
     allow_repriced: bool = typer.Option(
         False, "--allow-repriced", help="Override R3 repricing guard after 2027-01-01."
@@ -709,6 +725,8 @@ def cmd_generate(
         guard=guard,
         models_cfg=models_cfg,
         pilot_calibration_path=pilot_calibration,
+        samples_k=samples_k,
+        max_variants=max_variants,
         allow_repriced=allow_repriced,
     )
     typer.echo(
@@ -726,15 +744,125 @@ def cmd_generate(
     )
 
 
+@app.command("batch-submit")
+def cmd_batch_submit(
+    jsonl_path: Path = typer.Option(..., help="Batch JSONL path from `mb generate`."),
+    model: str = typer.Option(..., help="Target Gemini model ID."),
+    split: str = typer.Option("PANEL", help="Split label for ledger and display name."),
+    projected_usd: float = typer.Option(..., help="Projected batch USD from `mb generate`."),
+    jobs_manifest: Path = typer.Option(
+        Path("data/batches/submitted_jobs.json"), help="Submitted batch jobs manifest JSON."
+    ),
+    allow_repriced: bool = typer.Option(
+        False, "--allow-repriced", help="Override R3 repricing guard after 2027-01-01."
+    ),
+    ledger_path: Path | None = typer.Option(None, help="Path to SQLite ledger DB."),
+) -> None:
+    """Upload Batch JSONL via Gemini Files API and submit a budget-guarded Batch API job."""
+    pricing = load_pricing_config()
+    budgets = load_budgets_config()
+    ledger = SQLiteLedger(ledger_path or _default_ledger_path())
+    guard = BudgetGuard(pricing, budgets, ledger)
+
+    rec = submit_batch_jsonl(
+        jsonl_path=jsonl_path,
+        model=model,
+        split=split,
+        projected_usd=projected_usd,
+        guard=guard,
+        ledger=ledger,
+        jobs_manifest_path=jobs_manifest,
+        allow_repriced=allow_repriced,
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "job_name": rec.job_name,
+                "call_id": rec.call_id,
+                "model": rec.model,
+                "split": rec.split,
+                "n_requests": rec.n_requests,
+                "projected_usd": rec.projected_usd,
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("batch-collect")
+def cmd_batch_collect(
+    job_name: str = typer.Option(..., help="Gemini Batch job resource name (`batches/...`)."),
+    model: str = typer.Option(..., help="Model ID for exact Batch pricing calculation."),
+    output_generations: Path = typer.Option(
+        Path("data/batches/generations.jsonl"), help="Destination generations.jsonl path."
+    ),
+    reservation_call_id: str | None = typer.Option(
+        None, help="Optional reservation call_id from `mb batch-submit` to release."
+    ),
+    wait: bool = typer.Option(
+        False, "--wait/--no-wait", help="Poll until batch reaches terminal state."
+    ),
+    poll_interval: float = typer.Option(30.0, help="Polling interval in seconds when --wait."),
+    ledger_path: Path | None = typer.Option(None, help="Path to SQLite ledger DB."),
+) -> None:
+    """Poll a Gemini Batch job (with R3 cancel guard) and append outputs to generations.jsonl."""
+    pricing = load_pricing_config()
+    budgets = load_budgets_config()
+    ledger = SQLiteLedger(ledger_path or _default_ledger_path())
+    guard = BudgetGuard(pricing, budgets, ledger)
+
+    res = collect_batch_job(
+        job_name=job_name,
+        model=model,
+        reservation_call_id=reservation_call_id,
+        output_generations_jsonl=output_generations,
+        pricing_cfg=pricing,
+        guard=guard,
+        ledger=ledger,
+        wait=wait,
+        poll_interval_seconds=poll_interval,
+    )
+    typer.echo(
+        json.dumps(
+            {
+                "job_name": res.job_name,
+                "model": res.model,
+                "state": res.state,
+                "responses_written": res.responses_written,
+                "errors_count": res.errors_count,
+                "total_cost_usd": res.total_cost_usd,
+                "cache_hit_ratio": res.cache_hit_ratio,
+                "generations_jsonl": str(res.generations_jsonl),
+            },
+            indent=2,
+        )
+    )
+
+
 @app.command("analyze")
 def cmd_analyze(
     executions_jsonl: Path = typer.Option(..., help="executions.jsonl from `mb execute`."),
     output_report: Path = typer.Option(
         Path("data/analysis/analysis_report.json"), help="Output analysis report JSON path."
     ),
+    generations_jsonl: Path | None = typer.Option(
+        None, help="Optional generations.jsonl for per-model costs and variant_id resolution."
+    ),
+    variants_manifest: Path | None = typer.Option(
+        None, help="Optional task_variants.json for contamination DiD, CS, and router eval."
+    ),
+    mutant_results_jsonl: Path | None = typer.Option(
+        None, help="Optional mutant_results.jsonl for per-operator kill rate breakdown."
+    ),
 ) -> None:
-    """Compute package-clustered bootstrap 95% CIs, coverage gap, and Pareto frontier."""
-    report = analyze_executions_jsonl(executions_jsonl, output_report)
+    """Compute clustered CIs, coverage gap, contamination DiD, sequential CS, router, & Pareto."""
+    report = analyze_executions_jsonl(
+        executions_jsonl,
+        output_report,
+        generations_jsonl_path=generations_jsonl,
+        variants_manifest_path=variants_manifest,
+        mutant_results_jsonl_path=mutant_results_jsonl,
+    )
     typer.echo(json.dumps(report, indent=2))
 
 

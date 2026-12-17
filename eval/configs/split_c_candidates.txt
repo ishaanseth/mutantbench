@@ -13,3 +13,16 @@ toolz
 funcy
 semver
 bidict
+iniconfig
+pluggy
+tomli
+distro
+pyparsing
+parsimonious
+jmespath
+deepdiff
+glom
+dateparser
+inflect
+Deprecated
+mergedeep

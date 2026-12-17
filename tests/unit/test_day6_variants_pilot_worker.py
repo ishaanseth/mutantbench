@@ -143,6 +143,7 @@ class _FastMockSandbox:
         fail_fast: bool = False,
         timeout_seconds: int | None = None,
         extra_pythonpath_rel: str | None = None,
+        env_name: str | None = None,
     ) -> SandboxRunResult:
         if collect_coverage:
             cov = {"files": {TOY_REL: {"executed_lines": [10, 11, 12], "missing_lines": []}}}
@@ -240,6 +241,7 @@ class _FakeLoadJobConfig:
     source_format: str
     write_disposition: str
     autodetect: bool
+    ignore_unknown_values: bool = False
 
 
 class _FakeLoadJob:
@@ -275,6 +277,7 @@ def test_bigquery_ingestion_uses_free_load_jobs_not_streaming() -> None:
     assert cfg.source_format == "NEWLINE_DELIMITED_JSON"
     assert cfg.write_disposition == "WRITE_APPEND"
     assert cfg.autodetect is False
+    assert cfg.ignore_unknown_values is True
 
 
 def test_split_o_obfuscated_suite_grades_cleanly_in_real_subprocess_sandbox() -> None:

@@ -12,13 +12,15 @@ import pytest
 from mutantbench.config import load_budgets_config, load_models_config, load_pricing_config
 from mutantbench.llm.batch import (
     build_batch_record,
+    collect_batch_job,
     prepare_guarded_batch_jsonl,
     should_abort_inflight_batch,
+    submit_batch_jsonl,
 )
 from mutantbench.llm.client import GeminiClient, validate_model_generation_params
 from mutantbench.llm.guard import BudgetGuard
 from mutantbench.llm.ledger import SQLiteLedger
-from mutantbench.prompts.builder import PromptSpec, build_prompt
+from mutantbench.prompts.builder import PromptSpec, build_prompt, extract_python_code
 
 
 @dataclass
@@ -230,3 +232,133 @@ def test_batch_jsonl_sorts_by_package_and_emits_clean_gen_config(tmp_path: Path)
         prompts[0], model="gemini-4-hydrogen", max_output_tokens=4096, thinking_level="low"
     )
     assert rec_g4["request"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "LOW"}
+
+
+def test_extract_python_code_handles_unclosed_fence_and_truncated_tail() -> None:
+    raw = (
+        "Here are the comprehensive pytest tests:\n\n"
+        "```python\n"
+        "import pytest\n\n"
+        "def test_complete():\n"
+        "    assert 1 + 1 == 2\n\n"
+        "def test_truncated():\n"
+        "    assert (1 + 2 ==\n"
+    )
+    extracted = extract_python_code(raw)
+    assert "Here are the comprehensive" not in extracted
+    assert "def test_complete():" in extracted
+    assert "def test_truncated():" not in extracted
+    compile(extracted, "<salvaged>", "exec")
+
+
+def test_batch_submit_collect_and_r3_cancel_guard(tmp_path: Path) -> None:
+    pricing = load_pricing_config()
+    budgets = load_budgets_config()
+    ledger = SQLiteLedger(tmp_path / "batch_ledger.sqlite3")
+    guard = BudgetGuard(pricing, budgets, ledger)
+
+    batch_jsonl = tmp_path / "batch.jsonl"
+    batch_jsonl.write_text(
+        json.dumps({"key": "pkg_a::pkg_a==0.1:m.py:f::orig::s0", "request": {}}) + "\n",
+        encoding="utf-8",
+    )
+
+    class _FakeFiles:
+        def __init__(self, payload: bytes) -> None:
+            self.payload = payload
+
+        def upload(self, *, file: str, config: dict[str, object]) -> object:
+            return type("F", (), {"name": "files/in-1"})()
+
+        def download(self, *, file: str) -> bytes:
+            return self.payload
+
+    class _FakeBatches:
+        def __init__(self, state: str = "JOB_STATE_SUCCEEDED") -> None:
+            self.state = state
+            self.cancelled: list[str] = []
+
+        def create(self, *, model: str, src: str, config: dict[str, object]) -> object:
+            return type("J", (), {"name": "batches/job-1"})()
+
+        def get(self, *, name: str) -> object:
+            dest = type("D", (), {"file_name": "files/out-1"})()
+            return type("J", (), {"name": name, "state": self.state, "dest": dest})()
+
+        def cancel(self, *, name: str) -> None:
+            self.cancelled.append(name)
+
+    resp_line = json.dumps(
+        {
+            "key": "pkg_a::pkg_a==0.1:m.py:f::orig::s0",
+            "response": {
+                "candidates": [
+                    {"content": {"parts": [{"text": "```python\ndef test_a(): assert True\n```"}]}}
+                ],
+                "usageMetadata": {
+                    "promptTokenCount": 2000,
+                    "cachedContentTokenCount": 1000,
+                    "candidatesTokenCount": 400,
+                    "thoughtsTokenCount": 200,
+                },
+            },
+        }
+    ).encode("utf-8")
+
+    fake_client = type(
+        "C", (), {"files": _FakeFiles(resp_line), "batches": _FakeBatches("JOB_STATE_SUCCEEDED")}
+    )()
+
+    sub = submit_batch_jsonl(
+        jsonl_path=batch_jsonl,
+        model="gemini-3.8-flash",
+        split="PANEL",
+        projected_usd=0.05,
+        guard=guard,
+        ledger=ledger,
+        jobs_manifest_path=tmp_path / "submitted_jobs.json",
+        genai_client=fake_client,
+        at_utc=datetime(2026, 12, 20, 0, 0, tzinfo=UTC),
+    )
+    assert sub.job_name == "batches/job-1"
+    assert ledger.summary().in_flight_usd == 0.05
+
+    gen_out = tmp_path / "generations.jsonl"
+    col = collect_batch_job(
+        job_name=sub.job_name,
+        model="gemini-3.8-flash",
+        reservation_call_id=sub.call_id,
+        output_generations_jsonl=gen_out,
+        pricing_cfg=pricing,
+        guard=guard,
+        ledger=ledger,
+        wait=True,
+        genai_client=fake_client,
+        at_utc_fn=lambda: datetime(2026, 12, 20, 1, 0, tzinfo=UTC),
+    )
+    assert col.responses_written == 1
+    assert col.cache_hit_ratio == 0.5
+    assert col.total_cost_usd > 0.0
+    assert ledger.summary().in_flight_usd == 0.0
+    row = json.loads(gen_out.read_text(encoding="utf-8").splitlines()[0])
+    assert row["variant_id"] == "pkg_a==0.1:m.py:f::orig"
+    assert row["sample_idx"] == 0
+    assert "def test_a()" in row["test_code"]
+
+    # Running 3.8-flash batch past 2026-12-31 18:00 UTC must auto-cancel under R3
+    running_batches = _FakeBatches("JOB_STATE_RUNNING")
+    cancel_client = type("C", (), {"files": _FakeFiles(b""), "batches": running_batches})()
+    with pytest.raises(RuntimeError, match="R3 repricing deadline guard"):
+        collect_batch_job(
+            job_name="batches/job-late",
+            model="gemini-3.8-flash",
+            reservation_call_id=None,
+            output_generations_jsonl=gen_out,
+            pricing_cfg=pricing,
+            guard=guard,
+            ledger=ledger,
+            wait=True,
+            genai_client=cancel_client,
+            at_utc_fn=lambda: datetime(2026, 12, 31, 18, 5, tzinfo=UTC),
+        )
+    assert running_batches.cancelled == ["batches/job-late"]

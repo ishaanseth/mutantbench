@@ -37,6 +37,7 @@ class SandboxRunner(Protocol):
         fail_fast: bool = False,
         timeout_seconds: int | None = None,
         extra_pythonpath_rel: str | None = None,
+        env_name: str | None = None,
     ) -> SandboxRunResult: ...
 
 
@@ -114,6 +115,7 @@ class DockerSandboxRunner:
         host_work_dir: Path,
         container_cmd: list[str],
         container_name: str,
+        pythonpath: str = "/work/pkg",
     ) -> list[str]:
         return [
             "docker",
@@ -132,7 +134,7 @@ class DockerSandboxRunner:
             "-e",
             "PYTHONDONTWRITEBYTECODE=1",
             "-e",
-            "PYTHONPATH=/work/pkg",
+            f"PYTHONPATH={pythonpath}",
             "--mount",
             f"type=bind,src={host_work_dir.resolve()},dst=/work,ro",
             "-w",
@@ -152,17 +154,25 @@ class DockerSandboxRunner:
         fail_fast: bool = False,
         timeout_seconds: int | None = None,
         extra_pythonpath_rel: str | None = None,
+        env_name: str | None = None,
     ) -> SandboxRunResult:
         timeout = timeout_seconds or self.limits.timeout_seconds
         with tempfile.TemporaryDirectory(prefix="mb-docker-") as tmp:
             work_dir = Path(tmp)
-            _prepare_workspace(
+            dest_pkg = _prepare_workspace(
                 work_dir,
                 package_dir=package_dir,
                 test_code=test_code,
                 module_relpath=module_relpath,
                 module_override_source=module_override_source,
             )
+            py_paths = ["/work/pkg"]
+            if extra_pythonpath_rel:
+                py_paths.insert(0, f"/work/pkg/{extra_pythonpath_rel.strip('/')}")
+            elif (dest_pkg / "src").is_dir():
+                py_paths.insert(0, "/work/pkg/src")
+            pythonpath = ":".join(py_paths)
+
             pytest_args = [
                 "-q",
                 "--tb=short",
@@ -176,7 +186,25 @@ class DockerSandboxRunner:
                 "/work/test_generated_mb.py" if test_code is not None else "/work/pkg"
             )
 
-            if collect_coverage:
+            if env_name:
+                py_setup = f'PY="/envs/{env_name}/bin/python"; [ -x "$PY" ] || PY="python"; '
+                if collect_coverage:
+                    shell_cmd = (
+                        py_setup
+                        + '"$PY" -m coverage run --branch --data-file=/tmp/.coverage -m pytest '
+                        + " ".join(pytest_args)
+                        + ' && "$PY" -m coverage json --data-file=/tmp/.coverage '
+                        + "-o /tmp/cov.json >/dev/null"
+                        + " && echo '---MB_COV_START---' && cat /tmp/cov.json"
+                    )
+                    container_cmd = ["sh", "-c", shell_cmd]
+                else:
+                    container_cmd = [
+                        "sh",
+                        "-c",
+                        py_setup + 'exec "$PY" -m pytest ' + " ".join(pytest_args),
+                    ]
+            elif collect_coverage:
                 shell_cmd = (
                     "coverage run --branch --data-file=/tmp/.coverage -m pytest "
                     + " ".join(pytest_args)
@@ -192,6 +220,7 @@ class DockerSandboxRunner:
                 host_work_dir=work_dir,
                 container_cmd=container_cmd,
                 container_name=container_name,
+                pythonpath=pythonpath,
             )
             start = time.perf_counter()
             try:
@@ -246,7 +275,9 @@ class LocalSubprocessSandboxRunner:
         fail_fast: bool = False,
         timeout_seconds: int | None = None,
         extra_pythonpath_rel: str | None = None,
+        env_name: str | None = None,
     ) -> SandboxRunResult:
+        _ = env_name
         timeout = timeout_seconds or self.timeout_seconds
         with tempfile.TemporaryDirectory(prefix="mb-local-") as tmp:
             work_dir = Path(tmp)

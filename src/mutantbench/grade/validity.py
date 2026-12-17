@@ -68,6 +68,7 @@ def validate_test_suite(
     original_function_name: str | None = None,
     flakiness_runs: int = 3,
     timeout_seconds: int = 20,
+    env_name: str | None = None,
 ) -> ValidityReport:
     """Run static safety checks followed by ``flakiness_runs`` consecutive unmutated passes."""
     static_err = check_static_suite_safety(
@@ -92,6 +93,7 @@ def validate_test_suite(
             collect_coverage=False,
             fail_fast=True,
             timeout_seconds=timeout_seconds,
+            env_name=env_name,
         )
         if res.timed_out:
             return ValidityReport(

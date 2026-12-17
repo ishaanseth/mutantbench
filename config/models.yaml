@@ -54,8 +54,8 @@ panel:
     published_cutoff: null
     ga_date: "2026-11-10"
     samples_k: 1
-    variants: 500
-    splits: ["P", "C"]
+    variants: 700
+    splits: ["P", "C", "O"]
     thinking_budget: null
     thinking_level: "low"
     expected_thinking_tokens: 1024
@@ -68,8 +68,8 @@ panel:
     variants: 150
     splits: ["P_stratified"]
     thinking_budget: null
-    thinking_level: "medium"
-    expected_thinking_tokens: 2048
+    thinking_level: "low"
+    expected_thinking_tokens: 1024
     max_output_tokens: 6144
 
   gemini-4-carbon:
@@ -79,7 +79,7 @@ panel:
     variants: 50
     splits: ["P_spotcheck"]
     thinking_budget: null
-    thinking_level: "medium"
-    expected_thinking_tokens: 2048
+    thinking_level: "low"
+    expected_thinking_tokens: 1024
     max_output_tokens: 6144
     optional: true
