@@ -9,11 +9,78 @@ set -euo pipefail
 
 REGION="${GCP_REGION:-us-central1}"
 MACHINE_TYPE="${MB_WORKER_MACHINE_TYPE:-c2d-highcpu-8}"
+TF_VERSION="${TF_VERSION:-1.9.8}"
+
+export PATH="${HOME}/bin:${PATH}"
+
+ensure_terraform() {
+  # Cloud Shell's default /usr/bin/terraform is a stub that prints install instructions and exits 0.
+  if command -v terraform >/dev/null 2>&1 && terraform version 2>&1 | grep -q "^Terraform v"; then
+    TF_BIN="$(command -v terraform)"
+    echo "==> Using existing ${TF_BIN} ($(${TF_BIN} version | head -n 1))"
+    return
+  fi
+
+  mkdir -p "${HOME}/bin"
+  local arch
+  case "$(uname -m)" in
+    x86_64) arch="amd64" ;;
+    aarch64|arm64) arch="arm64" ;;
+    *) echo "ERROR: Unsupported architecture $(uname -m)" >&2; exit 1 ;;
+  esac
+
+  local zip="terraform_${TF_VERSION}_linux_${arch}.zip"
+  local sums="terraform_${TF_VERSION}_SHA256SUMS"
+  local base_url="https://releases.hashicorp.com/terraform/${TF_VERSION}"
+  local tmp_dir
+  tmp_dir="$(mktemp -d)"
+  trap 'rm -rf "${tmp_dir}"' RETURN
+
+  echo "==> Cloud Shell terraform stub detected; installing Terraform ${TF_VERSION} into ${HOME}/bin/terraform..."
+  curl -fsSL "${base_url}/${zip}" -o "${tmp_dir}/${zip}"
+  curl -fsSL "${base_url}/${sums}" -o "${tmp_dir}/${sums}"
+  (cd "${tmp_dir}" && grep "  ${zip}\$" "${sums}" | sha256sum -c -)
+  unzip -oq "${tmp_dir}/${zip}" terraform -d "${HOME}/bin"
+  chmod +x "${HOME}/bin/terraform"
+
+  TF_BIN="${HOME}/bin/terraform"
+  if ! "${TF_BIN}" version 2>&1 | grep -q "^Terraform v"; then
+    echo "ERROR: Failed to verify installed Terraform binary at ${TF_BIN}" >&2
+    exit 1
+  fi
+  echo "==> Installed $("${TF_BIN}" version | head -n 1) into ${TF_BIN}"
+}
+
+ensure_terraform
+
+echo "==> Pre-enabling core APIs and warming GCP service identities on ${GCP_PROJECT_ID}..."
+gcloud services enable \
+  artifactregistry.googleapis.com \
+  bigquery.googleapis.com \
+  billingbudgets.googleapis.com \
+  cloudbilling.googleapis.com \
+  cloudbuild.googleapis.com \
+  cloudfunctions.googleapis.com \
+  cloudresourcemanager.googleapis.com \
+  cloudscheduler.googleapis.com \
+  compute.googleapis.com \
+  eventarc.googleapis.com \
+  iam.googleapis.com \
+  iamcredentials.googleapis.com \
+  pubsub.googleapis.com \
+  run.googleapis.com \
+  secretmanager.googleapis.com \
+  storage.googleapis.com \
+  --project="${GCP_PROJECT_ID}"
+
+for svc in eventarc.googleapis.com cloudfunctions.googleapis.com pubsub.googleapis.com; do
+  gcloud beta services identity create --service="${svc}" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1 || true
+done
 
 cd "$(dirname "$0")/../infra/terraform"
 
-terraform init
-terraform apply \
+"${TF_BIN}" init
+"${TF_BIN}" apply \
   -var="project_id=${GCP_PROJECT_ID}" \
   -var="project_number=${GCP_PROJECT_NUMBER}" \
   -var="billing_account_id=${GCP_BILLING_ACCOUNT_ID}" \
@@ -21,15 +88,18 @@ terraform apply \
   -var="worker_machine_type=${MACHINE_TYPE}" \
   -var="worker_target_size=0"
 
+echo "==> Verifying budget-alerts Pub/Sub topic exists..."
+gcloud pubsub topics describe budget-alerts --project="${GCP_PROJECT_ID}" >/dev/null
+
 echo "==> Publishing synthetic dryRun=true budget alert to verify kill switch..."
 gcloud pubsub topics publish budget-alerts \
   --project="${GCP_PROJECT_ID}" \
   --message='{"budgetDisplayName":"mutantbench-budget","costAmount":51.0,"budgetAmount":100.0,"currencyCode":"USD","dryRun":true}'
 
-echo "==> Waiting 10s then fetching kill-switch logs..."
-sleep 10
+echo "==> Waiting 15s for Gen 2 function cold start, then reading logs..."
+sleep 15
 gcloud functions logs read mb-budget-killswitch \
   --gen2 \
   --region="${REGION}" \
   --project="${GCP_PROJECT_ID}" \
-  --limit=10
+  --limit=15
