@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MutantBench v1.0.0 Leaderboard</title>
+  <title>MutantBench v1.1.0 Leaderboard</title>
   <style>
     :root { --fg: #111827; --muted: #4b5563; --border: #e5e7eb; --bg-soft: #f9fafb; --accent: #0f4c81; }
     body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 980px; margin: 2.25rem auto; padding: 0 1.25rem; color: var(--fg); line-height: 1.5; }
@@ -26,16 +26,17 @@
 </head>
 <body>
   <header>
-    <h1>MutantBench v1.0.0 Leaderboard</h1>
-    <nav><a href="https://github.com/ishaanseth/mutantbench">GitHub Repository</a> · <a href="./leaderboard.json">Raw JSON</a></nav>
+    <h1>MutantBench v1.1.0 Leaderboard</h1>
+    <nav><a href="https://github.com/ishaanseth/mutantbench">GitHub Repository</a> · <a href="https://huggingface.co/datasets/ishaanseth/mutantbench">Hugging Face Dataset</a> · <a href="./leaderboard.json">Raw JSON</a></nav>
   </header>
   <p class="meta">Contamination-controlled benchmark grading LLM-written Python unit tests by function-scoped <code>libcst</code> mutation kill rate inside hardened <code>--network=none --read-only</code> sandboxes (post-cutoff Split P &gt; <code>2026-12-01</code>).</p>
   <div class="pills">
+    <span class="pill">8 Gemini Models</span>
     <span class="pill">22 PyPI Packages (15 P / 7 C)</span>
     <span class="pill">281 Pure Functions</span>
     <span class="pill">426 Variants (P / C / O)</span>
-    <span class="pill">2,330 Suites Graded</span>
-    <span class="pill">25,581 Mutants Executed</span>
+    <span class="pill">2,780 Suites Graded</span>
+    <span class="pill">29,956 Mutants Executed</span>
   </div>
   <table id="leaderboard">
     <thead>
@@ -53,8 +54,8 @@
   <section class="notes">
     <strong>Evaluation Notes</strong>
     <ul>
-      <li><strong>Scope &amp; thinking config:</strong> All runs used the Gemini Batch API with <code>thinking_level: "low"</code>. <code>gemini-4-carbon</code> was evaluated on a package-stratified <code>n=50</code> post-cutoff (<code>Split P</code>) spot-check subset; <code>gemini-4-neon</code> on <code>n=150</code> stratified <code>Split P</code>; and <code>gemini-4-hydrogen</code>, <code>gemini-3.8-flash</code>, and <code>gemini-3.1-flash-lite</code> (<code>k=3</code>) across all <code>426</code> (<code>P + C + O</code>) variants.</li>
-      <li><strong>*Unconditional vs. valid-suite coverage:</strong> Main-table Line Coverage and Kill Rate include invalid/flaky suites scored as <code>0.0%</code>. Conditional on passing the 3x-flakiness validity gate (<code>1,255 / 2,330</code> valid suites), <code>gemini-3.1-flash-lite</code> reaches <code>93.8%</code> line coverage vs. <code>84.1%</code> mutation kill rate (<code>9.7 pp</code> coverage&ndash;mutation gap), while <code>gemini-3.8-flash</code> and Gemini 4 models reach <code>97.8&ndash;99.1%</code> line coverage vs. <code>93.3&ndash;95.5%</code> kill rate (<code>3.2&ndash;4.7 pp</code> gap).</li>
+      <li><strong>Scope &amp; thinking config:</strong> All runs used the Gemini Batch API with <code>thinking_level: "low"</code>, except <code>gemini-3.5-flash-lite</code> which used <code>thinking_level: "minimal"</code>. <code>gemini-4-carbon</code> was evaluated on a package-stratified <code>n=50</code> post-cutoff (<code>Split P</code>) spot-check subset; <code>gemini-4-neon</code>, <code>gemini-3.7-flash</code>, <code>gemini-3.6-flash</code>, and <code>gemini-3.5-flash-lite</code> on the matched <code>n=150</code> stratified <code>Split P</code> subset; and <code>gemini-4-hydrogen</code>, <code>gemini-3.8-flash</code>, and <code>gemini-3.1-flash-lite</code> (<code>k=3</code>) across all <code>426</code> (<code>P + C + O</code>) variants.</li>
+      <li><strong>*Unconditional vs. valid-suite coverage:</strong> Main-table Line Coverage and Kill Rate include invalid/flaky suites scored as <code>0.0%</code>. Conditional on passing the 3x-flakiness validity gate (<code>1,485 / 2,780</code> valid suites), Flash-Lite and early 3.x models show wide coverage&ndash;mutation gaps (<code>gemini-3.5-flash-lite</code>: <code>96.6%</code> line coverage vs. <code>86.0%</code> kill rate, <code>10.6 pp</code> gap; <code>gemini-3.1-flash-lite</code>: <code>93.8%</code> vs. <code>84.1%</code>, <code>9.7 pp</code> gap; <code>gemini-3.6-flash</code>: <code>97.6%</code> vs. <code>88.9%</code>, <code>8.7 pp</code> gap), whereas <code>gemini-3.7-flash</code>, <code>gemini-3.8-flash</code>, and Gemini 4 models reach <code>97.8&ndash;99.1%</code> line coverage vs. <code>93.3&ndash;95.5%</code> kill rate (<code>3.2&ndash;4.7 pp</code> gap).</li>
       <li><strong>Confidence intervals:</strong> 95% CIs use package-clustered bootstrap resampling (2,000 replicates).</li>
     </ul>
   </section>
