@@ -2,6 +2,7 @@
 
 Contamination-controlled benchmark and cloud evaluation harness for grading LLM-written Python unit tests by function-scoped **mutation kill rate** inside hardened, network-isolated containers.
 
+- **Live Leaderboard:** [https://ishaanseth.github.io/mutantbench/](https://ishaanseth.github.io/mutantbench/)
 - **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Cost & Quota Guardrails:** [COST_GUARDRAILS.md](COST_GUARDRAILS.md)
 - **Static Leaderboard Data:** [site/leaderboard.json](site/leaderboard.json)
@@ -31,12 +32,15 @@ Line coverage is easy to game: a test suite can execute 95% of lines with weak a
 | Model | Scope (`n`) | Kill Rate | 95% Clustered CI | Matched Split P (`n=150`) | Line Cov | Valid Rate | Batch Cost / 100 Tasks | Pareto |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`gemini-4-neon`** | Split P strat (`150`) | **76.2%** | `[69.4%, 83.0%]` | **76.2%** | 79.5% | **81.3%** | $4.06 | Yes |
-| **`gemini-4-carbon`** | Split P spot (`50`) | 70.7% | `[60.6%, 82.0%]` | 70.7% *(n=50)* | 73.0% | 74.0% | $4.38 | No |
+| **`gemini-4-carbon`**<sup>1</sup> | Split P spot (`50`) | 70.7% | `[60.6%, 82.0%]` | 70.7% *(n=50)* | 73.0% | 74.0% | $4.38 | No |
 | **`gemini-4-hydrogen`** | Full P+C+O (`426`) | **67.0%** | `[59.2%, 74.2%]` | **68.7%** | 70.4% | 71.8% | $1.63 | Yes |
 | **`gemini-3.8-flash`** | Full P+C+O (`426`) | 47.0% | `[37.7%, 55.4%]` | 49.6% | 49.3% | 49.8% | $0.74 | Yes |
 | **`gemini-3.1-flash-lite`** | Full P+C+O (`k=3`, `1,278`) | 38.0% | `[30.2%, 46.1%]` | 40.4% | 42.4% | 45.2% | $0.25 | Yes |
 
-*All 95% confidence intervals use package-clustered bootstrap resampling (2,000 replicates) so correlated functions within the same repository do not inflate statistical precision.*
+> **Table Notes:**
+> 1. **Panel scope & thinking config:** All Gemini 3.x and Gemini 4 evaluations ran via the Gemini Batch API with `thinking_level: "low"`. `gemini-4-carbon` was evaluated on a deterministic package-stratified **`n=50` post-cutoff (`Split P`) spot-check subset** (not the full 426-variant panel), `gemini-4-neon` on a stratified `n=150` `Split P` subset, and `gemini-4-hydrogen`, `gemini-3.8-flash`, and `gemini-3.1-flash-lite` (`k=3` samples/variant) across all `426` (`P + C + O`) variants.
+> 2. **Unconditional vs. valid-suite coverage:** Main-table **Line Cov** and **Kill Rate** are unconditional means across all evaluated suites (scoring invalid/flaky suites as `0.0%`). Conditional on passing the 3x-flakiness validity gate (`1,255 / 2,330` valid suites), `gemini-3.1-flash-lite` achieves **93.8% line coverage** vs. **84.1% mutation kill rate** (**9.7 pp coverage–mutation gap**), while `gemini-3.8-flash` and Gemini 4 models achieve **97.8–99.1% line coverage** vs. **93.3–95.5% mutation kill rate** (**3.2–4.7 pp gap**).
+> 3. **Confidence intervals:** All 95% CIs use package-clustered bootstrap resampling (2,000 replicates) so correlated functions within the same repository do not inflate statistical precision.
 
 ### Key Scientific Findings
 
