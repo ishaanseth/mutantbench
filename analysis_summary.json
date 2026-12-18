@@ -1,0 +1,432 @@
+{
+  "corpus": {
+    "models_count": 8,
+    "packages_total": 22,
+    "packages_split_p": 15,
+    "packages_split_c": 7,
+    "functions_total": 281,
+    "variants_total": 426,
+    "variants_split_p": 211,
+    "variants_split_c": 70,
+    "variants_split_o": 145,
+    "mutants_sampled_original": 6255,
+    "cutoff_date": "2026-12-01",
+    "pre_cutoff_before": "2024-01-31"
+  },
+  "pareto_frontier": [
+    {
+      "model": "gemini-3.1-flash-lite",
+      "cost_usd": 0.2461,
+      "kill_rate": 0.380301
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "cost_usd": 0.2742,
+      "kill_rate": 0.407075
+    },
+    {
+      "model": "gemini-3.6-flash",
+      "cost_usd": 0.5476,
+      "kill_rate": 0.47411
+    },
+    {
+      "model": "gemini-3.7-flash",
+      "cost_usd": 0.701,
+      "kill_rate": 0.493541
+    },
+    {
+      "model": "gemini-4-hydrogen",
+      "cost_usd": 1.6255,
+      "kill_rate": 0.670321
+    },
+    {
+      "model": "gemini-4-neon",
+      "cost_usd": 4.0619,
+      "kill_rate": 0.761988
+    }
+  ],
+  "contamination": {
+    "gemini-3.1-flash-lite": {
+      "did_estimate": 0.036975,
+      "ci_low": -0.125615,
+      "ci_high": 0.170003,
+      "c_drop": 0.153542,
+      "p_drop": 0.116567,
+      "n_c": 70,
+      "n_p": 75
+    },
+    "gemini-3.8-flash": {
+      "did_estimate": -0.076517,
+      "ci_low": -0.322659,
+      "ci_high": 0.168894,
+      "c_drop": 0.093285,
+      "p_drop": 0.169802,
+      "n_c": 70,
+      "n_p": 75
+    },
+    "gemini-4-hydrogen": {
+      "did_estimate": -0.129784,
+      "ci_low": -0.315991,
+      "ci_high": 0.00856,
+      "c_drop": 0.078737,
+      "p_drop": 0.208521,
+      "n_c": 70,
+      "n_p": 75
+    }
+  },
+  "sequential_comparisons": {
+    "gemini-3.1-flash-lite_vs_gemini-3.5-flash-lite": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.130991,
+        0.12477
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-3.6-flash": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.211024,
+        0.072556
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-3.7-flash": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.221184,
+        0.042229
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-3.8-flash": {
+      "n_total": 426,
+      "stopped_at": 312,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.2676,
+      "final_cs": [
+        -0.168031,
+        -1.4e-05
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-4-carbon": {
+      "n_total": 50,
+      "stopped_at": 39,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.22,
+      "final_cs": [
+        -0.829722,
+        -0.011463
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-4-hydrogen": {
+      "n_total": 426,
+      "stopped_at": 73,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.8286,
+      "final_cs": [
+        -0.493659,
+        -0.011287
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-4-neon": {
+      "n_total": 150,
+      "stopped_at": 47,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.6867,
+      "final_cs": [
+        -0.731505,
+        -0.01067
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-3.6-flash": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.222904,
+        0.093116
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-3.7-flash": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.241305,
+        0.070628
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-3.8-flash": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.241724,
+        0.062189
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-4-carbon": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.632107,
+        0.027605
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-4-hydrogen": {
+      "n_total": 150,
+      "stopped_at": 63,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.58,
+      "final_cs": [
+        -0.589199,
+        -0.002669
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-4-neon": {
+      "n_total": 150,
+      "stopped_at": 56,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.6267,
+      "final_cs": [
+        -0.656361,
+        -0.005841
+      ]
+    },
+    "gemini-3.6-flash_vs_gemini-3.7-flash": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.160874,
+        0.121766
+      ]
+    },
+    "gemini-3.6-flash_vs_gemini-3.8-flash": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.176123,
+        0.127842
+      ]
+    },
+    "gemini-3.6-flash_vs_gemini-4-carbon": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.580162,
+        0.111568
+      ]
+    },
+    "gemini-3.6-flash_vs_gemini-4-hydrogen": {
+      "n_total": 150,
+      "stopped_at": 78,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.48,
+      "final_cs": [
+        -0.491764,
+        -0.005818
+      ]
+    },
+    "gemini-3.6-flash_vs_gemini-4-neon": {
+      "n_total": 150,
+      "stopped_at": 55,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.6333,
+      "final_cs": [
+        -0.658312,
+        -0.000592
+      ]
+    },
+    "gemini-3.7-flash_vs_gemini-3.8-flash": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.141928,
+        0.134866
+      ]
+    },
+    "gemini-3.7-flash_vs_gemini-4-carbon": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.612918,
+        0.075379
+      ]
+    },
+    "gemini-3.7-flash_vs_gemini-4-hydrogen": {
+      "n_total": 150,
+      "stopped_at": 67,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.5533,
+      "final_cs": [
+        -0.577025,
+        -0.005027
+      ]
+    },
+    "gemini-3.7-flash_vs_gemini-4-neon": {
+      "n_total": 150,
+      "stopped_at": 57,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.62,
+      "final_cs": [
+        -0.674753,
+        -0.011093
+      ]
+    },
+    "gemini-3.8-flash_vs_gemini-4-carbon": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.542988,
+        0.1406
+      ]
+    },
+    "gemini-3.8-flash_vs_gemini-4-hydrogen": {
+      "n_total": 426,
+      "stopped_at": 102,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.7606,
+      "final_cs": [
+        -0.384074,
+        -0.001103
+      ]
+    },
+    "gemini-3.8-flash_vs_gemini-4-neon": {
+      "n_total": 150,
+      "stopped_at": 73,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.5133,
+      "final_cs": [
+        -0.520723,
+        -0.009537
+      ]
+    },
+    "gemini-4-carbon_vs_gemini-4-hydrogen": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.339895,
+        0.32112
+      ]
+    },
+    "gemini-4-carbon_vs_gemini-4-neon": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.440747,
+        0.21781
+      ]
+    },
+    "gemini-4-hydrogen_vs_gemini-4-neon": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.202387,
+        0.051703
+      ]
+    }
+  },
+  "router": {
+    "epsilon": 0.02,
+    "router_mean_score": 0.690879,
+    "best_single_model": "gemini-4-hydrogen",
+    "best_single_model_score": 0.704237,
+    "router_total_cost_usd": 4.433479,
+    "best_single_total_cost_usd": 4.567729,
+    "cost_savings_fraction": 0.0294,
+    "model_selection_counts": {
+      "gemini-3.1-flash-lite": 2,
+      "gemini-3.8-flash": 12,
+      "gemini-4-hydrogen": 267
+    }
+  },
+  "runtime_stats": {
+    "total_executions": 2780,
+    "valid_executions": 1485,
+    "p50_execution_ms": 15291,
+    "p95_execution_ms": 52935,
+    "total_mutants_graded": 29956,
+    "operator_kill_rates": {
+      "AOR": 0.8877,
+      "CRP": 0.7651,
+      "LCR": 0.8579,
+      "NEG": 0.9568,
+      "OBO": 1.0,
+      "ROR": 0.7954,
+      "RVR": 0.9357,
+      "SDL": 0.9007
+    },
+    "operator_details": {
+      "AOR": {
+        "killed": 1960,
+        "total": 2208,
+        "kill_rate": 0.8877
+      },
+      "CRP": {
+        "killed": 4205,
+        "total": 5496,
+        "kill_rate": 0.7651
+      },
+      "LCR": {
+        "killed": 1889,
+        "total": 2202,
+        "kill_rate": 0.8579
+      },
+      "NEG": {
+        "killed": 4455,
+        "total": 4656,
+        "kill_rate": 0.9568
+      },
+      "OBO": {
+        "killed": 165,
+        "total": 165,
+        "kill_rate": 1.0
+      },
+      "ROR": {
+        "killed": 1780,
+        "total": 2238,
+        "kill_rate": 0.7954
+      },
+      "RVR": {
+        "killed": 2461,
+        "total": 2630,
+        "kill_rate": 0.9357
+      },
+      "SDL": {
+        "killed": 9332,
+        "total": 10361,
+        "kill_rate": 0.9007
+      }
+    }
+  }
+}
