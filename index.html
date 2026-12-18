@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MutantBench v1.0.0 Leaderboard</title>
+  <style>
+    :root { --fg: #111827; --muted: #4b5563; --border: #e5e7eb; --bg-soft: #f9fafb; --accent: #0f4c81; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 980px; margin: 2.25rem auto; padding: 0 1.25rem; color: var(--fg); line-height: 1.5; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.75rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; }
+    h1 { margin: 0; font-size: 1.75rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .meta { color: var(--muted); font-size: 0.95rem; margin: 0.75rem 0 1rem; }
+    .pills { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .pill { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 999px; padding: 0.25rem 0.75rem; font-size: 0.82rem; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.94rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 0.65rem 0.6rem; text-align: left; }
+    th { background: var(--bg-soft); font-weight: 600; }
+    tbody tr:hover { background: #fafafa; }
+    .notes { margin-top: 1.5rem; padding: 1rem 1.15rem; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; font-size: 0.87rem; color: var(--muted); }
+    .notes ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+    .notes li { margin-bottom: 0.4rem; }
+    code { background: #f3f4f6; padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.85em; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MutantBench v1.0.0 Leaderboard</h1>
+    <nav><a href="https://github.com/ishaanseth/mutantbench">GitHub Repository</a> · <a href="./leaderboard.json">Raw JSON</a></nav>
+  </header>
+  <p class="meta">Contamination-controlled benchmark grading LLM-written Python unit tests by function-scoped <code>libcst</code> mutation kill rate inside hardened <code>--network=none --read-only</code> sandboxes (post-cutoff Split P &gt; <code>2026-12-01</code>).</p>
+  <div class="pills">
+    <span class="pill">22 PyPI Packages (15 P / 7 C)</span>
+    <span class="pill">281 Pure Functions</span>
+    <span class="pill">426 Variants (P / C / O)</span>
+    <span class="pill">2,330 Suites Graded</span>
+    <span class="pill">25,581 Mutants Executed</span>
+  </div>
+  <table id="leaderboard">
+    <thead>
+      <tr>
+        <th>Model</th>
+        <th>Kill Rate (95% Clustered CI)</th>
+        <th>Line Coverage*</th>
+        <th>Validity Rate</th>
+        <th>Contamination DiD</th>
+        <th>Batch Cost / 100 Tasks</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <section class="notes">
+    <strong>Evaluation Notes</strong>
+    <ul>
+      <li><strong>Scope &amp; thinking config:</strong> All runs used the Gemini Batch API with <code>thinking_level: "low"</code>. <code>gemini-4-carbon</code> was evaluated on a package-stratified <code>n=50</code> post-cutoff (<code>Split P</code>) spot-check subset; <code>gemini-4-neon</code> on <code>n=150</code> stratified <code>Split P</code>; and <code>gemini-4-hydrogen</code>, <code>gemini-3.8-flash</code>, and <code>gemini-3.1-flash-lite</code> (<code>k=3</code>) across all <code>426</code> (<code>P + C + O</code>) variants.</li>
+      <li><strong>*Unconditional vs. valid-suite coverage:</strong> Main-table Line Coverage and Kill Rate include invalid/flaky suites scored as <code>0.0%</code>. Conditional on passing the 3x-flakiness validity gate (<code>1,255 / 2,330</code> valid suites), <code>gemini-3.1-flash-lite</code> reaches <code>93.8%</code> line coverage vs. <code>84.1%</code> mutation kill rate (<code>9.7 pp</code> coverage&ndash;mutation gap), while <code>gemini-3.8-flash</code> and Gemini 4 models reach <code>97.8&ndash;99.1%</code> line coverage vs. <code>93.3&ndash;95.5%</code> kill rate (<code>3.2&ndash;4.7 pp</code> gap).</li>
+      <li><strong>Confidence intervals:</strong> 95% CIs use package-clustered bootstrap resampling (2,000 replicates).</li>
+    </ul>
+  </section>
+  <script src="./app.js"></script>
+</body>
+</html>
