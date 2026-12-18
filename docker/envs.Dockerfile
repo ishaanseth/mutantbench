@@ -13,13 +13,19 @@ RUN set -eu; \
       [ -f "${req}" ] || continue; \
       env_name="$(basename "$(dirname "${req}")")"; \
       uv venv "/envs/${env_name}"; \
-      uv pip install \
+      if uv pip install \
         --python "/envs/${env_name}/bin/python" \
+        --no-build \
         --require-hashes \
-        -r "${req}"; \
-      uv pip install \
-        --python "/envs/${env_name}/bin/python" \
-        "pytest>=8.2.0" "pytest-timeout>=2.3.0" "coverage>=7.5.0"; \
+        -r "${req}"; then \
+        uv pip install \
+          --python "/envs/${env_name}/bin/python" \
+          --no-build \
+          "pytest>=8.2.0" "pytest-timeout>=2.3.0" "coverage>=7.5.0"; \
+      else \
+        echo "WARNING: skipping ${env_name} (requires non-wheel native build)" >&2; \
+        rm -rf "/envs/${env_name}"; \
+      fi; \
     done; \
     rm -rf /tmp/locks && uv cache clean && chown -R runner:runner /envs
 

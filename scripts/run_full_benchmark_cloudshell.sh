@@ -40,7 +40,7 @@ if [[ -z "${GEMINI_API_KEY:-}" ]]; then
     echo "==> Loaded GEMINI_API_KEY from Secret Manager."
   else
     echo "ERROR: Set GEMINI_API_KEY in Cloud Shell first:" >&2
-    echo '  export GEMINI_API_KEY="AIza..."' >&2
+    echo '  export GEMINI_API_KEY="your-gemini-api-key"' >&2
     echo "  # Optional one-time Secret Manager upload:" >&2
     echo '  printf "%s" "$GEMINI_API_KEY" | gcloud secrets versions add mutantbench-gemini-api-key --data-file=-' >&2
     exit 1

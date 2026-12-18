@@ -78,6 +78,7 @@ def generate_lockfiles_for_snapshots(
                         python_version,
                         "--python-platform",
                         "x86_64-unknown-linux-gnu",
+                        "--no-build",
                         "-o",
                         str(req_txt),
                     ],

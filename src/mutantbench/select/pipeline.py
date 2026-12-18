@@ -90,7 +90,12 @@ def _select_for_snapshot(
         timeout_seconds=timeout_seconds,
         env_name=env_dir_name(snap.name, snap.version),
     )
-    if cov_run.returncode != 0 or not cov_run.coverage_json:
+    if cov_run.timed_out or not cov_run.coverage_json:
+        print(
+            f"[mb-select] {snap.name}=={snap.version} ({snap.split}): "
+            f"rc={cov_run.returncode}, timed_out={cov_run.timed_out}, selected=0",
+            flush=True,
+        )
         return [], []
 
     pkg_tasks: list[SelectedTask] = []
@@ -152,6 +157,11 @@ def _select_for_snapshot(
                         "mutated_source": m.mutated_source,
                     }
                 )
+    print(
+        f"[mb-select] {snap.name}=={snap.version} ({snap.split}): "
+        f"rc={cov_run.returncode}, selected={len(pkg_tasks)}",
+        flush=True,
+    )
     return pkg_tasks, mutant_records
 
 
@@ -162,7 +172,7 @@ def select_tasks_from_snapshots(
     filter_cfg: FunctionFilterConfig,
     runner: SandboxRunner,
     seed: int = 42,
-    timeout_seconds: int = 60,
+    timeout_seconds: int = 180,
     workers: int = 1,
 ) -> tuple[list[SelectedTask], int]:
     """Select eligible functions across snapshotted packages using one coverage pass per package."""

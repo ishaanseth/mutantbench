@@ -4,7 +4,8 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    UV_SYSTEM_PYTHON=1
+    UV_SYSTEM_PYTHON=1 \
+    MB_REPO_ROOT=/app
 
 COPY --from=docker_cli /usr/local/bin/docker /usr/local/bin/docker
 

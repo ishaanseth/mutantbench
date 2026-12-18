@@ -111,3 +111,60 @@ def test_docker_runner_uses_env_python_and_src_pythonpath(tmp_path: Path) -> Non
     cmd = captured[0]
     assert "PYTHONPATH=/work/pkg/src:/work/pkg" in cmd
     assert any("/envs/more-itertools-10.1.0/bin/python" in tok for tok in cmd)
+
+
+def test_single_container_driver_matches_grade_suite_on_toy_pkg(tmp_path: Path) -> None:
+    import json
+    import sys
+
+    from mutantbench.llm.client import _TOY_STRONG_TESTS
+    from mutantbench.mutate.engine import generate_mutants
+    from mutantbench.mutate.sampling import sample_mutants
+    from mutantbench.sandbox.runner import _CONTAINER_GRADE_MARKER, _MB_CONTAINER_DRIVER_SOURCE
+
+    src = (TOY_PKG / "toy_pkg" / "intervals.py").read_text(encoding="utf-8")
+    muts = sample_mutants(generate_mutants(src, "merge_weighted_intervals"), max_mutants=4, seed=42)
+    test_file = tmp_path / "test_generated_mb.py"
+    test_file.write_text(_TOY_STRONG_TESTS, encoding="utf-8")
+    driver = tmp_path / "_mb_container_driver.py"
+    driver.write_text(_MB_CONTAINER_DRIVER_SOURCE, encoding="utf-8")
+    spec = tmp_path / "grade_spec.json"
+    spec.write_text(
+        json.dumps(
+            {
+                "work_pkg": str(TOY_PKG),
+                "test_file": str(test_file),
+                "tmp_root": str(tmp_path / "run"),
+                "module_relpath": "toy_pkg/intervals.py",
+                "unmutated_module_source": None,
+                "flakiness_runs": 2,
+                "validity_timeout_seconds": 20,
+                "per_mutant_timeout_seconds": 15,
+                "env_name": None,
+                "mutants": [
+                    {
+                        "mutant_id": m.mutant_id,
+                        "operator": m.operator,
+                        "line": m.line,
+                        "description": m.description,
+                        "mutated_source": m.mutated_source,
+                    }
+                    for m in muts
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [sys.executable, str(driver), str(spec)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert _CONTAINER_GRADE_MARKER in proc.stdout
+    payload = json.loads(proc.stdout.split(_CONTAINER_GRADE_MARKER, 1)[1].strip())
+    assert payload["valid"] is True
+    assert payload["passes_completed"] == 2
+    assert payload["coverage_json"] is not None
+    assert len(payload["mutant_results"]) == 4
+    assert all(r["outcome"] == "killed" for r in payload["mutant_results"])

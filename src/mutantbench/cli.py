@@ -25,6 +25,7 @@ from mutantbench.export.hf_dataset import export_dataset_release
 from mutantbench.export.leaderboard import export_leaderboard_from_analysis
 from mutantbench.grade.scoring import grade_suite
 from mutantbench.infra.decommission import evaluate_decommission_status
+from mutantbench.infra.orchestrator import run_full_benchmark
 from mutantbench.infra.preflight import parse_quota_payloads, run_gcloud_preflight
 from mutantbench.llm.batch import (
     collect_batch_job,
@@ -893,6 +894,31 @@ def cmd_export(
             indent=2,
         )
     )
+
+
+@app.command("run-full")
+def cmd_run_full(
+    stage: str = typer.Option("all", help="Stage(s) to execute: all, or comma-separated 1..6."),
+    project_id: str = typer.Option("mutantbench-ishaanseth", help="Target GCP project ID."),
+    region: str = typer.Option("us-central1", help="GCP region."),
+    zone: str = typer.Option("us-central1-a", help="Primary Spot VM zone."),
+    dataset_version: str = typer.Option("v1", help="Dataset / image version tag."),
+    target_p: int = typer.Option(30, help="Target post-cutoff Split P package count."),
+    target_c: int = typer.Option(12, help="Target pre-cutoff Split C package count."),
+    spot_workers: int = typer.Option(6, help="Parallel sandbox workers on c2d-highcpu-8 Spot VM."),
+) -> None:
+    """Orchestrate MutantBench Stages 1-6 remotely on GCP from Windows, Linux, or macOS."""
+    res = run_full_benchmark(
+        stage=stage,
+        project_id=project_id,
+        region=region,
+        zone=zone,
+        dataset_version=dataset_version,
+        target_p=target_p,
+        target_c=target_c,
+        spot_workers=spot_workers,
+    )
+    typer.echo(json.dumps(res, indent=2))
 
 
 def main() -> None:

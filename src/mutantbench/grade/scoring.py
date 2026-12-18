@@ -5,11 +5,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from mutantbench.grade.coverage import FunctionCoverage, measure_function_coverage
-from mutantbench.grade.mutation import MutantRunResult, execute_mutants
-from mutantbench.grade.validity import ValidityReport, validate_test_suite
+from mutantbench.grade.coverage import (
+    FunctionCoverage,
+    measure_function_coverage,
+    parse_function_coverage,
+)
+from mutantbench.grade.mutation import MutantOutcome, MutantRunResult, execute_mutants
+from mutantbench.grade.validity import (
+    ValidityReport,
+    check_static_suite_safety,
+    validate_test_suite,
+)
 from mutantbench.mutate.operators import Mutant
-from mutantbench.sandbox.runner import SandboxRunner
+from mutantbench.sandbox.runner import DockerSandboxRunner, SandboxRunner
 
 
 @dataclass(frozen=True)
@@ -113,6 +121,113 @@ def grade_suite(
         target_function=target_function,
         original_function_name=original_function_name,
     )
+    sandbox_mutants = [
+        Mutant(
+            mutant_id=m.mutant_id,
+            function_name=m.function_name,
+            operator=m.operator,
+            line=m.line,
+            description=m.description,
+            mutated_source=(
+                _with_reexport_alias(
+                    m.mutated_source,
+                    target_function=target_function,
+                    original_function_name=original_function_name,
+                )
+                or m.mutated_source
+            ),
+        )
+        for m in mutants
+    ]
+
+    if isinstance(runner, DockerSandboxRunner) and runner.batch_in_container:
+        static_err = check_static_suite_safety(
+            test_code,
+            target_function,
+            original_function_name=original_function_name,
+        )
+        if static_err is not None:
+            return compute_scores(
+                validity=ValidityReport(
+                    valid=False,
+                    passes_completed=0,
+                    required_passes=flakiness_runs,
+                    failure_reason=static_err,
+                ),
+                coverage=FunctionCoverage(0.0, 0.0, 0, 0, 0, 0),
+                mutant_results=[],
+                killable_mutant_ids=killable_mutant_ids,
+            )
+        raw = runner.run_suite_grading(
+            package_dir=package_dir,
+            module_relpath=module_relpath,
+            test_code=test_code,
+            mutants=[
+                {
+                    "mutant_id": m.mutant_id,
+                    "operator": m.operator,
+                    "line": m.line,
+                    "description": m.description,
+                    "mutated_source": m.mutated_source,
+                }
+                for m in sandbox_mutants
+            ],
+            unmutated_module_source=sandbox_unmutated,
+            flakiness_runs=flakiness_runs,
+            per_mutant_timeout_seconds=per_mutant_timeout_seconds,
+            env_name=env_name,
+        )
+        validity = ValidityReport(
+            valid=bool(raw["valid"]),
+            passes_completed=int(raw["passes_completed"]),
+            required_passes=int(raw["required_passes"]),
+            failure_reason=(
+                str(raw["failure_reason"]) if raw.get("failure_reason") is not None else None
+            ),
+        )
+        if not validity.valid:
+            return compute_scores(
+                validity=validity,
+                coverage=FunctionCoverage(0.0, 0.0, 0, 0, 0, 0),
+                mutant_results=[],
+                killable_mutant_ids=killable_mutant_ids,
+            )
+        cov_json_text = raw.get("coverage_json")
+        cov = (
+            parse_function_coverage(
+                str(cov_json_text),
+                module_relpath=module_relpath,
+                start_line=start_line,
+                end_line=end_line,
+            )
+            if cov_json_text
+            else FunctionCoverage(0.0, 0.0, 0, 0, 0, 0)
+        )
+        parsed_muts: list[MutantRunResult] = []
+        for item in raw.get("mutant_results", []):
+            raw_out = str(item["outcome"])
+            outcome: MutantOutcome = (
+                "timeout"
+                if raw_out == "timeout"
+                else ("killed" if raw_out == "killed" else "survived")
+            )
+            parsed_muts.append(
+                MutantRunResult(
+                    mutant_id=str(item["mutant_id"]),
+                    operator=str(item["operator"]),
+                    line=int(item["line"]),
+                    description=str(item["description"]),
+                    outcome=outcome,
+                    duration_ms=int(item["duration_ms"]),
+                )
+            )
+        return compute_scores(
+            validity=validity,
+            coverage=cov,
+            mutant_results=parsed_muts,
+            killable_mutant_ids=killable_mutant_ids,
+        )
+
     validity = validate_test_suite(
         runner=runner,
         package_dir=package_dir,
@@ -143,24 +258,6 @@ def grade_suite(
         unmutated_module_source=sandbox_unmutated,
         env_name=env_name,
     )
-    sandbox_mutants = [
-        Mutant(
-            mutant_id=m.mutant_id,
-            function_name=m.function_name,
-            operator=m.operator,
-            line=m.line,
-            description=m.description,
-            mutated_source=(
-                _with_reexport_alias(
-                    m.mutated_source,
-                    target_function=target_function,
-                    original_function_name=original_function_name,
-                )
-                or m.mutated_source
-            ),
-        )
-        for m in mutants
-    ]
     mutant_results = execute_mutants(
         runner=runner,
         package_dir=package_dir,

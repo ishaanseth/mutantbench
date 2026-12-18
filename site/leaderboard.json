@@ -1,0 +1,52 @@
+[
+  {
+    "model": "gemini-4-neon",
+    "kill_rate": 0.761988,
+    "ci_low": 0.693756,
+    "ci_high": 0.829896,
+    "line_coverage": 0.795051,
+    "validity_rate": 0.813333,
+    "contamination_did": null,
+    "cost_per_100_tasks_usd": 4.0619
+  },
+  {
+    "model": "gemini-4-carbon",
+    "kill_rate": 0.706538,
+    "ci_low": 0.605796,
+    "ci_high": 0.820374,
+    "line_coverage": 0.729969,
+    "validity_rate": 0.74,
+    "contamination_did": null,
+    "cost_per_100_tasks_usd": 4.3841
+  },
+  {
+    "model": "gemini-4-hydrogen",
+    "kill_rate": 0.670321,
+    "ci_low": 0.591726,
+    "ci_high": 0.741717,
+    "line_coverage": 0.703842,
+    "validity_rate": 0.71831,
+    "contamination_did": -0.129784,
+    "cost_per_100_tasks_usd": 1.6255
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "kill_rate": 0.469781,
+    "ci_low": 0.377307,
+    "ci_high": 0.554086,
+    "line_coverage": 0.493043,
+    "validity_rate": 0.497653,
+    "contamination_did": -0.076517,
+    "cost_per_100_tasks_usd": 0.7367
+  },
+  {
+    "model": "gemini-3.1-flash-lite",
+    "kill_rate": 0.380301,
+    "ci_low": 0.302171,
+    "ci_high": 0.461271,
+    "line_coverage": 0.424076,
+    "validity_rate": 0.452269,
+    "contamination_did": 0.036975,
+    "cost_per_100_tasks_usd": 0.2461
+  }
+]

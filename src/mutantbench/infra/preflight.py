@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from mutantbench.infra.pool import PoolPlan, select_worker_pool
@@ -86,17 +88,48 @@ def parse_quota_payloads(
     )
 
 
+def resolve_gcp_binary(name: str) -> str:
+    """Resolve `gcloud` or `bq` cross-platform, checking standard Windows Cloud SDK paths."""
+    found = shutil.which(name)
+    if found:
+        return found
+
+    candidate_dirs: list[Path] = []
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        candidate_dirs.append(
+            Path(local_app_data) / "Google" / "Cloud SDK" / "google-cloud-sdk" / "bin"
+        )
+    candidate_dirs.extend(
+        [
+            Path(r"C:\Program Files (x86)\Google\Cloud SDK\google-cloud-sdk\bin"),
+            Path(r"C:\Program Files\Google\Cloud SDK\google-cloud-sdk\bin"),
+            Path.home() / "google-cloud-sdk" / "bin",
+        ]
+    )
+    path_parts = os.environ.get("PATH", "").split(os.pathsep)
+    for d in candidate_dirs:
+        if d.is_dir():
+            d_str = str(d)
+            if d_str not in path_parts:
+                os.environ["PATH"] = d_str + os.pathsep + os.environ.get("PATH", "")
+                path_parts.insert(0, d_str)
+            found = shutil.which(name)
+            if found:
+                return found
+
+    raise FileNotFoundError(
+        f"{name} CLI not found on PATH or standard Cloud SDK directories. "
+        "Install Google Cloud SDK and authenticate before launching cloud compute."
+    )
+
+
 def run_gcloud_preflight(
     region: str = DEFAULT_REGION,
     project: str | None = DEFAULT_PROJECT_ID,
 ) -> QuotaSnapshot:
     """Query live GCP quotas via gcloud CLI (`--format=json`, no `--filter` on describe)."""
-    gcloud_bin = shutil.which("gcloud")
-    if gcloud_bin is None:
-        raise FileNotFoundError(
-            "gcloud CLI not found on PATH. Install Google Cloud SDK or run "
-            "`scripts/preflight_quota.sh` inside GCP Cloud Shell before launching compute."
-        )
+    gcloud_bin = resolve_gcp_binary("gcloud")
 
     project_args = ["--project", project] if project else []
     region_cmd = [

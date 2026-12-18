@@ -7,9 +7,6 @@ on:
         description: "Dataset version tag for mb-envs"
         required: true
         default: "v1"
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: read

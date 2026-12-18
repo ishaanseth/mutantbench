@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -11,13 +12,21 @@ from pydantic import BaseModel, Field
 
 
 def default_repo_root() -> Path:
-    """Resolve repository root relative to this source file or CWD."""
+    """Resolve repository root from MB_REPO_ROOT, source tree, CWD, or container /app."""
+    env_root = os.environ.get("MB_REPO_ROOT")
+    if env_root:
+        p = Path(env_root)
+        if (p / "config").is_dir():
+            return p
     candidate = Path(__file__).resolve().parents[2]
     if (candidate / "config").is_dir():
         return candidate
     cwd = Path.cwd()
     if (cwd / "config").is_dir():
         return cwd
+    app_dir = Path("/app")
+    if (app_dir / "config").is_dir():
+        return app_dir
     return candidate
 
 
