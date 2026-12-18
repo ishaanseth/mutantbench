@@ -28,6 +28,21 @@ Hard constraints enforced across all HTML, CSS, and inline SVG:
 
 All foreground text combinations meet or exceed **WCAG 2.1 AA (>= 4.5:1)** and **AAA (>= 7.0:1 on paper)**.
 
+### Archival Dark Mode Palette (`html[data-theme="dark"]` — Strictly Zero Purple)
+
+| Token | Hex Fallback | OKLCH Value | Usage | Contrast vs. Paper | Contrast vs. Surface |
+| :--- | :--- | :--- | :--- | :---: | :---: |
+| `--bg-paper` | `#141413` | `oklch(19.2% 0.004 85)` | Warm archival carbon-charcoal canvas (never pure `#000000`) | — | — |
+| `--bg-surface` | `#1E1E1C` | `oklch(23.5% 0.005 85)` | Elevated warm graphite for row hover & BibTeX block | — | — |
+| `--ink` | `#ECE9E1` | `oklch(93.2% 0.010 88)` | Warm parchment off-white primary ink | **13.3 : 1** (AAA) | **10.9 : 1** (AAA) |
+| `--ink-muted` | `#A3A097` | `oklch(70.5% 0.010 88)` | Warm stone-pewter secondary captions, CI bounds, ticks | **6.2 : 1** (AA+) | **5.1 : 1** (AA) |
+| `--rule-hairline` | `#2E2D2A` | `oklch(29.8% 0.006 85)` | Quiet `1px` archival dividers and plot gridlines | Decorative `1px` | Decorative `1px` |
+| `--rule-heavy` | `#D8D4CA` | `oklch(86.8% 0.010 88)` | `2px` `booktabs` top/bottom rules, `1px` header rule | **11.1 : 1** (AAA) | **9.1 : 1** (AAA) |
+| `--accent` | `#84B0C2` | `oklch(73.0% 0.055 222)` | Mineral steel-slate (hue 222, zero purple/violet): Pareto, active sort, links | **6.95 : 1** (AA+) | **5.7 : 1** (AA+) |
+| `--accent-ink` | `#141413` | `oklch(19.2% 0.004 85)` | Ink on filled active controls (`#84B0C2` background) | **6.95 : 1** (AA+) | — |
+
+Theme selection respects `prefers-color-scheme: dark` by default, allows manual override via the masthead `#theme-toggle` button, and persists to `localStorage` (`mb-theme`) before first paint (zero FOUC).
+
 ---
 
 ## 3. Three-Role Typography & Scales
@@ -71,7 +86,7 @@ All foreground text combinations meet or exceed **WCAG 2.1 AA (>= 4.5:1)** and *
 
 1. **Quiet Masthead:** Single `1px` bottom hairline; serif `MutantBench` + monospace `v1.1.0` on left; internal anchor links (`Leaderboard`, `Figures`, `Contamination`, `Methodology`, `Cite`) and external links (`GitHub`, `Hugging Face`, `Raw JSON`) on right.
 2. **Asymmetric Title Block (12-col Grid):** Cols 1–8 hold roman `H1` + two-sentence abstract; Cols 9–12 hold a hairline-ruled 2-column monospace Study Ledger (`Models`, `Packages`, `Functions / Variants`, `Suites Graded`, `Mutants Executed`, `Cutoff`).
-3. **Table 1 (`booktabs` Interactive Leaderboard):** `2px` top/bottom `#161614` rules, `1px` header rule, zero vertical borders, right-aligned `tabular-nums`, inline SVG whisker plot (`0–100%` scale) in `Kill Rate (95% CI)`, view toggle (`Unconditional` vs. `Valid Suites`), clickable column sorting (`▲`/`▼`), and plain-prose numbered footnotes directly beneath the bottom rule.
+3. **Table 1 (`booktabs` Interactive Leaderboard):** `2px` top/bottom heavy rules, `1px` header rule, zero vertical borders, `table-layout: fixed` across 7 strictly aligned columns: `Model` (left-aligned ID + vertical-aligned `■ PARETO` track), `Scope` (3-track monospace grid: `Split`, `Suites`, `Think`), `Kill Rate (95% CI)` (right-aligned percentage + bracketed CI), a dedicated `212px` calibrated `0%–100%` number-line whisker column with matching axis ticks in the header, `Line Cov`, dynamic `Validity` / `Cov–Mut Gap`, and `Cost / 100`. Right-aligned numeric headers place active `▲`/`▼` indicators *before* the label and hide empty indicators (`display: none`) so every numeric header right-edge flush-aligns to the pixel with cell digits.
 4. **Figures 1–3 (Zero-Dependency Inline SVG + Vanilla JS):**
    - **Figure 1:** Cost–Quality Pareto Frontier (log-scale X-axis `$0.20–$6.00`, linear Y-axis `25%–90%`, vertical 95% CIs, dashed Pareto frontier polyline, quadrant-staggered direct labels, accessible hover/focus tooltip).
    - **Figure 2:** Two-panel Coverage–Mutation Illusion (Panel A: horizontal Tufte dumbbell plot for all 8 models on valid suites, sorted by gap descending; Panel B: per-operator kill rate dot-and-stem plot across 29,956 mutants highlighting `CRP` and `ROR`).

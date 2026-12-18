@@ -197,9 +197,9 @@
   /* ---------- Table 1: Interactive booktabs Leaderboard ---------- */
 
   function buildInlineWhiskerSvg(mean, low, high, isPareto) {
-    const w = 74;
-    const h = 16;
-    const padX = 5;
+    const w = 212;
+    const h = 22;
+    const padX = 14;
     const span = w - padX * 2;
     const x = (v) => padX + Math.max(0, Math.min(1, v)) * span;
     const midY = h / 2;
@@ -207,17 +207,21 @@
     const xMean = x(mean).toFixed(1);
     const xLow = x(low).toFixed(1);
     const xHigh = x(high).toFixed(1);
-    const dotFill = isPareto ? "var(--accent)" : "var(--ink)";
+    const whiskerColor = isPareto ? "var(--accent)" : "var(--ink-muted)";
+    const dotFill = isPareto ? "var(--accent)" : "var(--bg-paper)";
+    const dotStroke = isPareto ? "var(--accent)" : "var(--ink-muted)";
 
-    return `<svg class="inline-whisker" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    return `<svg class="inline-whisker" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+      <line x1="${x(0).toFixed(1)}" y1="2" x2="${x(0).toFixed(1)}" y2="${h - 2}" stroke="var(--rule-hairline)" stroke-width="1" />
+      <line x1="${x(0.25).toFixed(1)}" y1="3" x2="${x(0.25).toFixed(1)}" y2="${h - 3}" stroke="var(--rule-hairline)" stroke-width="1" stroke-dasharray="1 2" />
+      <line x1="${x(0.50).toFixed(1)}" y1="2" x2="${x(0.50).toFixed(1)}" y2="${h - 2}" stroke="var(--rule-hairline)" stroke-width="1" />
+      <line x1="${x(0.75).toFixed(1)}" y1="3" x2="${x(0.75).toFixed(1)}" y2="${h - 3}" stroke="var(--rule-hairline)" stroke-width="1" stroke-dasharray="1 2" />
+      <line x1="${x(1).toFixed(1)}" y1="2" x2="${x(1).toFixed(1)}" y2="${h - 2}" stroke="var(--rule-hairline)" stroke-width="1" />
       <line x1="${padX}" y1="${midY}" x2="${w - padX}" y2="${midY}" stroke="var(--rule-hairline)" stroke-width="1" />
-      <line x1="${x(0.25).toFixed(1)}" y1="5" x2="${x(0.25).toFixed(1)}" y2="11" stroke="var(--rule-hairline)" stroke-width="1" />
-      <line x1="${x(0.50).toFixed(1)}" y1="4" x2="${x(0.50).toFixed(1)}" y2="12" stroke="var(--rule-hairline)" stroke-width="1" />
-      <line x1="${x(0.75).toFixed(1)}" y1="5" x2="${x(0.75).toFixed(1)}" y2="11" stroke="var(--rule-hairline)" stroke-width="1" />
-      <line x1="${xLow}" y1="${midY}" x2="${xHigh}" y2="${midY}" stroke="var(--ink-muted)" stroke-width="1.5" />
-      <line x1="${xLow}" y1="4.5" x2="${xLow}" y2="11.5" stroke="var(--ink-muted)" stroke-width="1" />
-      <line x1="${xHigh}" y1="4.5" x2="${xHigh}" y2="11.5" stroke="var(--ink-muted)" stroke-width="1" />
-      <circle cx="${xMean}" cy="${midY}" r="3.2" fill="${dotFill}" />
+      <line x1="${xLow}" y1="${midY}" x2="${xHigh}" y2="${midY}" stroke="${whiskerColor}" stroke-width="2" />
+      <line x1="${xLow}" y1="${midY - 4.5}" x2="${xLow}" y2="${midY + 4.5}" stroke="${whiskerColor}" stroke-width="1.25" />
+      <line x1="${xHigh}" y1="${midY - 4.5}" x2="${xHigh}" y2="${midY + 4.5}" stroke="${whiskerColor}" stroke-width="1.25" />
+      <circle cx="${xMean}" cy="${midY}" r="3.8" fill="${dotFill}" stroke="${dotStroke}" stroke-width="1.6" />
     </svg>`;
   }
 
@@ -232,26 +236,32 @@
     return row.kill_rate;
   }
 
-  function formatScopeCell(row, view) {
+  function extractScopeParts(row, view) {
+    const raw = row.scope_label || "";
+    const split = raw.startsWith("P+C+O") ? "P+C+O" : "P";
+    const suites =
+      view === "valid"
+        ? `${fmtInt(row.n_valid)}/${fmtInt(row.n_executions)}`
+        : `n=${fmtInt(row.n_executions)}`;
     const think = row.thinking_level === "minimal" ? "min" : row.thinking_level || "low";
-    if (view === "valid") {
-      return `valid ${fmtInt(row.n_valid)}/${fmtInt(row.n_executions)} \u00b7 ${think}`;
-    }
-    const base = row.scope_label || `n=${row.n_executions}`;
-    return `${base} \u00b7 ${think}`;
+    return { split, suites, think };
   }
 
   function renderLeaderboardTable() {
     const tbody = document.getElementById("leaderboard-tbody");
     const captionEl = document.getElementById("table-mode-caption");
     const secLabelEl = document.getElementById("secondary-col-label");
+    const scopeNHeader = document.getElementById("scope-n-header");
     if (!tbody) return;
 
     const paretoSet = computeParetoSet(state.rows);
     const view = state.view;
 
     if (secLabelEl) {
-      secLabelEl.textContent = view === "valid" ? "Cov\u2013Mut Gap" : "Validity Rate";
+      secLabelEl.textContent = view === "valid" ? "Cov\u2013Mut Gap" : "Validity";
+    }
+    if (scopeNHeader) {
+      scopeNHeader.textContent = view === "valid" ? "Valid" : "Suites";
     }
     if (captionEl) {
       const rt = state.summary && state.summary.runtime_stats;
@@ -279,10 +289,12 @@
         const ciLo = view === "valid" ? r.valid_ci_low : r.ci_low;
         const ciHi = view === "valid" ? r.valid_ci_high : r.ci_high;
         const lineCov = view === "valid" ? r.valid_line_coverage : r.line_coverage;
+        const scope = extractScopeParts(r, view);
 
         let fnMark = "";
         if (r.model === "gemini-4-carbon") fnMark = `<sup class="model-fn">1</sup>`;
         else if (r.thinking_level === "minimal") fnMark = `<sup class="model-fn">2</sup>`;
+        else if (r.n_executions > 500) fnMark = `<sup class="model-fn">3</sup>`;
 
         const paretoHtml = isPareto
           ? `<span class="pareto-mark" title="Pareto-optimal on unconditional kill rate and Batch cost"><span class="pareto-square" aria-hidden="true"></span>Pareto</span>`
@@ -304,15 +316,21 @@
               ${paretoHtml}
             </div>
           </td>
-          <td class="scope-cell">${escapeHtml(formatScopeCell(r, view))}</td>
-          <td data-numeric="true">
-            <div class="kill-cell-inner">
-              <span class="kill-readout">
-                <span class="kill-primary">${fmtPct(kill)}</span>
-                <span class="kill-ci">[${(ciLo * 100).toFixed(1)}, ${(ciHi * 100).toFixed(1)}]</span>
-              </span>
-              ${buildInlineWhiskerSvg(kill, ciLo, ciHi, isPareto)}
+          <td class="scope-cell">
+            <div class="scope-grid">
+              <span class="scope-split">${escapeHtml(scope.split)}</span>
+              <span class="scope-n">${escapeHtml(scope.suites)}</span>
+              <span class="scope-think">${escapeHtml(scope.think)}</span>
             </div>
+          </td>
+          <td data-numeric="true">
+            <span class="kill-readout">
+              <span class="kill-primary">${fmtPct(kill)}</span>
+              <span class="kill-ci">[${(ciLo * 100).toFixed(1)}, ${(ciHi * 100).toFixed(1)}]</span>
+            </span>
+          </td>
+          <td class="whisker-col">
+            ${buildInlineWhiskerSvg(kill, ciLo, ciHi, isPareto)}
           </td>
           <td data-numeric="true">${fmtPct(lineCov)}</td>
           <td data-numeric="true">${secHtml}</td>
@@ -1365,9 +1383,47 @@
       html || `<p class="mono" style="color:var(--ink-muted)">Efficiency summary unavailable.</p>`;
   }
 
+  /* ---------- Theme Toggle (Paper / Archival Dark) ---------- */
+
+  function syncThemeButton() {
+    const btn = document.getElementById("theme-toggle");
+    if (!btn) return;
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    btn.setAttribute("aria-pressed", String(isDark));
+    const lbl = btn.querySelector(".theme-label");
+    if (lbl) lbl.textContent = isDark ? "Paper" : "Dark";
+    btn.setAttribute("title", isDark ? "Switch to warm paper light mode" : "Switch to archival dark mode");
+  }
+
+  function bindThemeToggle() {
+    syncThemeButton();
+    const btn = document.getElementById("theme-toggle");
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        try {
+          localStorage.setItem("mb-theme", next);
+        } catch (_) {}
+        syncThemeButton();
+      });
+    }
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      mq.addEventListener("change", (evt) => {
+        try {
+          if (localStorage.getItem("mb-theme")) return;
+        } catch (_) {}
+        document.documentElement.setAttribute("data-theme", evt.matches ? "dark" : "light");
+        syncThemeButton();
+      });
+    }
+  }
+
   /* ---------- Interactive Wiring ---------- */
 
   function bindControls() {
+    bindThemeToggle();
     document.querySelectorAll(".view-toggle button").forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextView = btn.getAttribute("data-view");
@@ -1451,7 +1507,7 @@
     } catch (err) {
       const tbody = document.getElementById("leaderboard-tbody");
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="6" class="mono">Failed to load benchmark data (${escapeHtml(err.message)}). Run <code>mb export</code> to generate site/leaderboard.json.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="mono">Failed to load benchmark data (${escapeHtml(err.message)}). Run <code>mb export</code> to generate site/leaderboard.json.</td></tr>`;
       }
     }
   }
