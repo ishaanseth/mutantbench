@@ -16,6 +16,7 @@ from mutantbench.analysis.contamination import (
 )
 from mutantbench.analysis.router import evaluate_cost_aware_router, extract_router_features
 from mutantbench.analysis.sequential import anytime_valid_paired_cs
+from mutantbench.config import ModelsConfig, load_models_config
 from mutantbench.obfuscate.variants import TaskVariant, load_task_variants
 
 
@@ -134,6 +135,12 @@ def analyze_executions_jsonl(
                     did_rep.did_estimate if (did_rep.n_c > 0 and did_rep.n_p > 0) else None
                 )
 
+    models_cfg: ModelsConfig | None = None
+    try:
+        models_cfg = load_models_config()
+    except Exception:
+        models_cfg = None
+
     leaderboard: list[dict[str, Any]] = []
     pareto_inputs: list[ModelPoint] = []
     for model in sorted(by_model):
@@ -144,21 +151,100 @@ def analyze_executions_jsonl(
         val_rate = sum(1.0 for r in mrows if r.get("valid")) / len(mrows)
         cost_100 = round(effective_costs.get(model, 0.0) * 100.0, 4)
 
+        valid_rows = [r for r in mrows if r.get("valid")]
+        n_valid = len(valid_rows)
+        if valid_rows:
+            valid_pairs = [
+                (str(r["task_id"]).split("==", 1)[0], float(r["raw_kill_rate"])) for r in valid_rows
+            ]
+            valid_ci = package_clustered_bootstrap_ci(valid_pairs, n_boot=n_boot, seed=seed)
+            valid_kill_rate = valid_ci.mean
+            valid_ci_low = valid_ci.low
+            valid_ci_high = valid_ci.high
+            valid_line_cov = round(
+                sum(float(r["line_coverage"]) for r in valid_rows) / n_valid,
+                6,
+            )
+            valid_gap = round(valid_line_cov - valid_kill_rate, 6)
+        else:
+            valid_kill_rate = 0.0
+            valid_ci_low = 0.0
+            valid_ci_high = 0.0
+            valid_line_cov = 0.0
+            valid_gap = 0.0
+
+        eval_vids = list(scores_by_model_variant[model].keys())
+        splits_seen = {variants_by_id[vid].split for vid in eval_vids if vid in variants_by_id}
+        if {"P", "C", "O"} <= splits_seen:
+            n_unique = len(eval_vids)
+            k_samples = round(len(mrows) / n_unique) if n_unique > 0 else 1
+            if k_samples > 1:
+                scope_label = f"P+C+O · k={k_samples} · {len(mrows):,}"
+            else:
+                scope_label = f"P+C+O · {len(mrows):,}"
+        elif splits_seen == {"P"}:
+            if len(mrows) <= 60:
+                scope_label = f"P spot · n={len(mrows)}"
+            else:
+                scope_label = f"P · n={len(mrows)}"
+        elif splits_seen:
+            scope_label = f"{'+'.join(sorted(splits_seen))} · n={len(mrows):,}"
+        else:
+            scope_label = f"n={len(mrows):,}"
+
+        spec = models_cfg.panel.get(model) if models_cfg is not None else None
+        thinking_level = (spec.thinking_level or "low") if spec is not None else "low"
+
+        did_rep_dict = contamination_reports.get(model)
+        has_did = model_did_values.get(model) is not None and did_rep_dict is not None
+
         leaderboard.append(
             {
                 "model": model,
                 "n_executions": len(mrows),
+                "n_valid": n_valid,
+                "scope_label": scope_label,
+                "thinking_level": thinking_level,
+                "pareto": False,
                 "kill_rate": ci.mean,
                 "ci_low": ci.low,
                 "ci_high": ci.high,
                 "line_coverage": round(line_cov, 6),
                 "coverage_mutation_gap": round(line_cov - ci.mean, 6),
                 "validity_rate": round(val_rate, 6),
+                "valid_kill_rate": valid_kill_rate,
+                "valid_ci_low": valid_ci_low,
+                "valid_ci_high": valid_ci_high,
+                "valid_line_coverage": valid_line_cov,
+                "valid_coverage_mutation_gap": valid_gap,
                 "contamination_did": model_did_values.get(model),
+                "contamination_ci_low": (
+                    did_rep_dict["ci_low"] if (has_did and did_rep_dict is not None) else None
+                ),
+                "contamination_ci_high": (
+                    did_rep_dict["ci_high"] if (has_did and did_rep_dict is not None) else None
+                ),
+                "contamination_c_drop": (
+                    did_rep_dict["c_drop"] if (has_did and did_rep_dict is not None) else None
+                ),
+                "contamination_p_drop": (
+                    did_rep_dict["p_drop"] if (has_did and did_rep_dict is not None) else None
+                ),
+                "contamination_n_c": (
+                    did_rep_dict["n_c"] if (has_did and did_rep_dict is not None) else None
+                ),
+                "contamination_n_p": (
+                    did_rep_dict["n_p"] if (has_did and did_rep_dict is not None) else None
+                ),
                 "cost_per_100_tasks_usd": cost_100,
             }
         )
         pareto_inputs.append(ModelPoint(model=model, cost_usd=cost_100, kill_rate=ci.mean))
+
+    frontier_pts = pareto_frontier(pareto_inputs)
+    frontier_models = {pt.model for pt in frontier_pts}
+    for lb_item in leaderboard:
+        lb_item["pareto"] = lb_item["model"] in frontier_models
 
     sequential_comparisons: dict[str, dict[str, Any]] = {}
     sorted_models = sorted(scores_by_model_variant)
@@ -245,10 +331,52 @@ def analyze_executions_jsonl(
             op: round(c["killed"] / c["total"], 4) if c["total"] > 0 else 0.0
             for op, c in sorted(op_counts.items())
         }
+        runtime_stats["operator_details"] = {
+            op: {
+                "killed": c["killed"],
+                "total": c["total"],
+                "kill_rate": round(c["killed"] / c["total"], 4) if c["total"] > 0 else 0.0,
+            }
+            for op, c in sorted(op_counts.items())
+        }
+
+    corpus_summary: dict[str, Any] | None = None
+    if variants_by_id:
+        pkgs_p = {v.package for v in variants_by_id.values() if not v.obfuscated and v.split == "P"}
+        pkgs_c = {v.package for v in variants_by_id.values() if not v.obfuscated and v.split == "C"}
+        corpus_summary = {
+            "models_count": len(leaderboard),
+            "packages_total": len(pkgs_p | pkgs_c),
+            "packages_split_p": len(pkgs_p),
+            "packages_split_c": len(pkgs_c),
+            "functions_total": len({v.task_id for v in variants_by_id.values()}),
+            "variants_total": len(variants_by_id),
+            "variants_split_p": sum(
+                1 for v in variants_by_id.values() if not v.obfuscated and v.split == "P"
+            ),
+            "variants_split_c": sum(
+                1 for v in variants_by_id.values() if not v.obfuscated and v.split == "C"
+            ),
+            "variants_split_o": sum(1 for v in variants_by_id.values() if v.obfuscated),
+            "mutants_sampled_original": sum(
+                v.mutants_sampled for v in variants_by_id.values() if not v.obfuscated
+            ),
+            "cutoff_date": (
+                models_cfg.contamination.cutoff_date.isoformat()
+                if models_cfg is not None
+                else "2026-12-01"
+            ),
+            "pre_cutoff_before": (
+                models_cfg.contamination.pre_cutoff_before.isoformat()
+                if models_cfg is not None
+                else "2024-01-31"
+            ),
+        }
 
     report: dict[str, Any] = {
+        "corpus": corpus_summary,
         "leaderboard": sorted(leaderboard, key=lambda item: item["kill_rate"], reverse=True),
-        "pareto_frontier": [asdict(pt) for pt in pareto_frontier(pareto_inputs)],
+        "pareto_frontier": [asdict(pt) for pt in frontier_pts],
         "contamination": contamination_reports,
         "sequential_comparisons": sequential_comparisons,
         "router": router_summary,

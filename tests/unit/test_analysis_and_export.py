@@ -144,6 +144,10 @@ def test_pareto_analysis_leaderboard_export_and_pypi_rss_parser(tmp_path: Path) 
     assert export_leaderboard_from_analysis(report_path, lb_out) == 2
     lb_rows = json.loads(lb_out.read_text(encoding="utf-8"))
     assert lb_rows[0]["model"] == "gemini-3.8-flash"
+    assert lb_rows[0]["pareto"] is True
+    assert lb_rows[0]["n_valid"] == 1
+    assert lb_rows[0]["valid_line_coverage"] == 0.95
+    assert (lb_out.parent / "analysis_summary.json").is_file()
 
     variants_path = tmp_path / "task_variants.json"
     variants_path.write_text(json.dumps([{"variant_id": "v1"}]), encoding="utf-8")

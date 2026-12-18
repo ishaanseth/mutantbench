@@ -1,4 +1,4 @@
-"""Export static leaderboard JSON consumed by site/app.js."""
+"""Export static leaderboard JSON and analysis summary consumed by site/app.js."""
 
 from __future__ import annotations
 
@@ -18,6 +18,23 @@ class LeaderboardRow:
     validity_rate: float
     contamination_did: float | None
     cost_per_100_tasks_usd: float
+    n_executions: int = 0
+    n_valid: int = 0
+    scope_label: str = ""
+    thinking_level: str = "low"
+    pareto: bool = False
+    coverage_mutation_gap: float = 0.0
+    valid_kill_rate: float = 0.0
+    valid_ci_low: float = 0.0
+    valid_ci_high: float = 0.0
+    valid_line_coverage: float = 0.0
+    valid_coverage_mutation_gap: float = 0.0
+    contamination_ci_low: float | None = None
+    contamination_ci_high: float | None = None
+    contamination_c_drop: float | None = None
+    contamination_p_drop: float | None = None
+    contamination_n_c: int | None = None
+    contamination_n_p: int | None = None
 
 
 def write_leaderboard_json(rows: list[LeaderboardRow], output_path: Path) -> None:
@@ -26,24 +43,94 @@ def write_leaderboard_json(rows: list[LeaderboardRow], output_path: Path) -> Non
     output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
+def _opt_float(val: Any) -> float | None:
+    return float(val) if val is not None else None
+
+
+def _opt_int(val: Any) -> int | None:
+    return int(val) if val is not None else None
+
+
 def export_leaderboard_from_analysis(analysis_report_path: Path, output_path: Path) -> int:
     data: dict[str, Any] = json.loads(analysis_report_path.read_text(encoding="utf-8"))
-    rows = [
-        LeaderboardRow(
-            model=str(item["model"]),
-            kill_rate=float(item["kill_rate"]),
-            ci_low=float(item["ci_low"]),
-            ci_high=float(item["ci_high"]),
-            line_coverage=float(item["line_coverage"]),
-            validity_rate=float(item["validity_rate"]),
-            contamination_did=(
-                float(item["contamination_did"])
-                if item.get("contamination_did") is not None
-                else None
-            ),
-            cost_per_100_tasks_usd=float(item["cost_per_100_tasks_usd"]),
+    pareto_models = {str(pt["model"]) for pt in data.get("pareto_frontier", [])}
+    contamination_map: dict[str, dict[str, Any]] = data.get("contamination", {})
+    rows: list[LeaderboardRow] = []
+    for item in data.get("leaderboard", []):
+        model = str(item["model"])
+        did_info = contamination_map.get(model, {})
+        has_did = item.get("contamination_did") is not None
+        kill_rate = float(item["kill_rate"])
+        line_cov = float(item["line_coverage"])
+        valid_kill = float(item.get("valid_kill_rate", 0.0))
+        valid_cov = float(item.get("valid_line_coverage", 0.0))
+        rows.append(
+            LeaderboardRow(
+                model=model,
+                n_executions=int(item.get("n_executions", 0)),
+                n_valid=int(item.get("n_valid", 0)),
+                scope_label=str(item.get("scope_label", "")),
+                thinking_level=str(item.get("thinking_level", "low")),
+                pareto=bool(item.get("pareto", model in pareto_models)),
+                kill_rate=kill_rate,
+                ci_low=float(item["ci_low"]),
+                ci_high=float(item["ci_high"]),
+                line_coverage=line_cov,
+                coverage_mutation_gap=float(
+                    item.get("coverage_mutation_gap", round(line_cov - kill_rate, 6))
+                ),
+                validity_rate=float(item["validity_rate"]),
+                valid_kill_rate=valid_kill,
+                valid_ci_low=float(item.get("valid_ci_low", 0.0)),
+                valid_ci_high=float(item.get("valid_ci_high", 0.0)),
+                valid_line_coverage=valid_cov,
+                valid_coverage_mutation_gap=float(
+                    item.get("valid_coverage_mutation_gap", round(valid_cov - valid_kill, 6))
+                ),
+                contamination_did=_opt_float(item.get("contamination_did")),
+                contamination_ci_low=(
+                    _opt_float(item.get("contamination_ci_low", did_info.get("ci_low")))
+                    if has_did
+                    else None
+                ),
+                contamination_ci_high=(
+                    _opt_float(item.get("contamination_ci_high", did_info.get("ci_high")))
+                    if has_did
+                    else None
+                ),
+                contamination_c_drop=(
+                    _opt_float(item.get("contamination_c_drop", did_info.get("c_drop")))
+                    if has_did
+                    else None
+                ),
+                contamination_p_drop=(
+                    _opt_float(item.get("contamination_p_drop", did_info.get("p_drop")))
+                    if has_did
+                    else None
+                ),
+                contamination_n_c=(
+                    _opt_int(item.get("contamination_n_c", did_info.get("n_c")))
+                    if has_did
+                    else None
+                ),
+                contamination_n_p=(
+                    _opt_int(item.get("contamination_n_p", did_info.get("n_p")))
+                    if has_did
+                    else None
+                ),
+                cost_per_100_tasks_usd=float(item["cost_per_100_tasks_usd"]),
+            )
         )
-        for item in data.get("leaderboard", [])
-    ]
     write_leaderboard_json(rows, output_path)
+
+    summary_payload: dict[str, Any] = {
+        "corpus": data.get("corpus"),
+        "pareto_frontier": data.get("pareto_frontier", []),
+        "contamination": contamination_map,
+        "sequential_comparisons": data.get("sequential_comparisons", {}),
+        "router": data.get("router"),
+        "runtime_stats": data.get("runtime_stats", {}),
+    }
+    summary_path = output_path.parent / "analysis_summary.json"
+    summary_path.write_text(json.dumps(summary_payload, indent=2) + "\n", encoding="utf-8")
     return len(rows)

@@ -3,62 +3,300 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MutantBench v1.1.0 Leaderboard</title>
-  <style>
-    :root { --fg: #111827; --muted: #4b5563; --border: #e5e7eb; --bg-soft: #f9fafb; --accent: #0f4c81; }
-    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 980px; margin: 2.25rem auto; padding: 0 1.25rem; color: var(--fg); line-height: 1.5; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.75rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; }
-    h1 { margin: 0; font-size: 1.75rem; }
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .meta { color: var(--muted); font-size: 0.95rem; margin: 0.75rem 0 1rem; }
-    .pills { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
-    .pill { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 999px; padding: 0.25rem 0.75rem; font-size: 0.82rem; color: var(--muted); }
-    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.94rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 0.65rem 0.6rem; text-align: left; }
-    th { background: var(--bg-soft); font-weight: 600; }
-    tbody tr:hover { background: #fafafa; }
-    .notes { margin-top: 1.5rem; padding: 1rem 1.15rem; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; font-size: 0.87rem; color: var(--muted); }
-    .notes ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
-    .notes li { margin-bottom: 0.4rem; }
-    code { background: #f3f4f6; padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.85em; }
-  </style>
+  <title>MutantBench v1.1.0 — Contamination-Controlled Mutation Testing Benchmark</title>
+  <meta name="description" content="Contamination-controlled ML benchmark grading LLM-written Python unit tests by function-scoped libcst mutation kill rate across post-cutoff PyPI packages." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <header>
-    <h1>MutantBench v1.1.0 Leaderboard</h1>
-    <nav><a href="https://github.com/ishaanseth/mutantbench">GitHub Repository</a> · <a href="https://huggingface.co/datasets/ishaanseth/mutantbench">Hugging Face Dataset</a> · <a href="./leaderboard.json">Raw JSON</a></nav>
-  </header>
-  <p class="meta">Contamination-controlled benchmark grading LLM-written Python unit tests by function-scoped <code>libcst</code> mutation kill rate inside hardened <code>--network=none --read-only</code> sandboxes (post-cutoff Split P &gt; <code>2026-12-01</code>).</p>
-  <div class="pills">
-    <span class="pill">8 Gemini Models</span>
-    <span class="pill">22 PyPI Packages (15 P / 7 C)</span>
-    <span class="pill">281 Pure Functions</span>
-    <span class="pill">426 Variants (P / C / O)</span>
-    <span class="pill">2,780 Suites Graded</span>
-    <span class="pill">29,956 Mutants Executed</span>
+  <div class="page-shell">
+    <!-- 1. Quiet Masthead -->
+    <header class="masthead">
+      <a class="masthead-brand" href="#top" id="top">
+        <span class="masthead-title">MutantBench</span>
+        <span class="masthead-version">v1.1.0</span>
+      </a>
+      <nav class="masthead-nav" aria-label="Primary navigation">
+        <a href="#leaderboard-section">Leaderboard</a>
+        <a href="#figures">Figures</a>
+        <a href="#contamination">Contamination</a>
+        <a href="#methodology">Methodology</a>
+        <a href="#cite">Cite</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a class="nav-ext" href="https://github.com/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="nav-ext" href="https://huggingface.co/datasets/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">Hugging Face</a>
+        <a class="nav-ext" href="./leaderboard.json">Raw JSON</a>
+      </nav>
+    </header>
+
+    <main>
+      <!-- 2. Asymmetric 12-Column Title Block -->
+      <section class="title-block" aria-labelledby="page-title">
+        <div class="title-main">
+          <p class="title-kicker">Research Benchmark &middot; December 2026</p>
+          <h1 id="page-title">MutantBench</h1>
+          <p class="title-abstract">
+            A contamination-controlled benchmark evaluating LLM-written Python unit tests by function-scoped mutation kill rate rather than line coverage alone. Every suite is executed against deterministic syntax-tree mutants on post-cutoff PyPI packages inside network-isolated, read-only container sandboxes.
+          </p>
+          <p class="title-meta-line">
+            Ishaan Seth &middot; Apache-2.0 &middot; Dataset hosted on <a href="https://huggingface.co/datasets/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">Hugging Face Hub</a> and reproducible via <a href="https://github.com/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">ishaanseth/mutantbench</a>.
+          </p>
+        </div>
+
+        <aside class="study-ledger-wrap" aria-label="Benchmark study ledger">
+          <p class="study-ledger-heading">Study Ledger &middot; v1.1.0</p>
+          <dl class="study-ledger" id="study-ledger">
+            <div class="study-ledger-row">
+              <dt>Models</dt>
+              <dd data-ledger="models">8 (Gemini 3.1&ndash;4)</dd>
+            </div>
+            <div class="study-ledger-row">
+              <dt>Packages</dt>
+              <dd data-ledger="packages">22 (15 Split P &middot; 7 Split C)</dd>
+            </div>
+            <div class="study-ledger-row">
+              <dt>Functions / Variants</dt>
+              <dd data-ledger="variants">281 / 426</dd>
+            </div>
+            <div class="study-ledger-row">
+              <dt>Suites Graded</dt>
+              <dd data-ledger="suites">2,780</dd>
+            </div>
+            <div class="study-ledger-row">
+              <dt>Mutants Executed</dt>
+              <dd data-ledger="mutants">29,956</dd>
+            </div>
+            <div class="study-ledger-row">
+              <dt>Post-Cutoff Boundary</dt>
+              <dd data-ledger="cutoff">2026-12-01</dd>
+            </div>
+          </dl>
+        </aside>
+      </section>
+
+      <!-- 3. LaTeX booktabs Interactive Leaderboard -->
+      <section class="section" id="leaderboard-section" aria-labelledby="leaderboard-heading">
+        <div class="section-header">
+          <div class="section-heading-group">
+            <p class="section-label">Table 1 &middot; Primary Results</p>
+            <h2 id="leaderboard-heading">Cost&ndash;Quality Leaderboard</h2>
+            <p class="section-lead" id="table-mode-caption">
+              Unconditional means across all 2,780 graded suites; invalid or flaky suites are scored as 0.0%. Switch to valid-suite conditioning to inspect the coverage&ndash;mutation gap directly.
+            </p>
+          </div>
+          <div class="view-toggle" role="group" aria-label="Leaderboard metric view">
+            <button type="button" id="toggle-unconditional" data-view="unconditional" aria-pressed="true">
+              Unconditional (All 2,780)
+            </button>
+            <button type="button" id="toggle-valid" data-view="valid" aria-pressed="false">
+              Valid Suites (1,485 / 2,780)
+            </button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="booktabs" id="leaderboard-table">
+            <thead>
+              <tr>
+                <th scope="col" aria-sort="none">
+                  <button type="button" class="sort-btn" data-sort="model">
+                    <span>Model</span><span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col">Scope</th>
+                <th scope="col" data-numeric="true" aria-sort="descending">
+                  <button type="button" class="sort-btn" data-sort="kill_rate" data-active="true">
+                    <span>Kill Rate (95% CI)</span><span class="sort-indicator" aria-hidden="true">&#9660;</span>
+                  </button>
+                </th>
+                <th scope="col" data-numeric="true" aria-sort="none">
+                  <button type="button" class="sort-btn" data-sort="line_coverage">
+                    <span>Line Cov</span><span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" data-numeric="true" aria-sort="none">
+                  <button type="button" class="sort-btn" data-sort="secondary_metric" id="secondary-col-btn">
+                    <span id="secondary-col-label">Validity Rate</span><span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" data-numeric="true" aria-sort="none">
+                  <button type="button" class="sort-btn" data-sort="cost_per_100_tasks_usd" title="Batch API Cost per 100 Tasks (USD)">
+                    <span>Cost / 100</span><span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-tbody">
+              <tr>
+                <td colspan="6" class="mono">Loading verified v1.1.0 benchmark data&hellip;</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ol class="table-footnotes">
+          <li>
+            <strong>Panel scope &amp; thinking configuration:</strong> All runs used the Gemini Batch API with low thinking effort, except gemini-3.5-flash-lite (footnote 2), which ran with minimal thinking effort to cap thinking-token spend. Gemini-4-carbon (footnote 1) was evaluated on a package-stratified 50-variant Split P spot-check subset; gemini-4-neon, gemini-3.7-flash, gemini-3.6-flash, and gemini-3.5-flash-lite on the matched 150-variant Split P subset; and gemini-4-hydrogen, gemini-3.8-flash, and gemini-3.1-flash-lite (three samples per variant) across all 426 variants (Splits P, C, and O).
+          </li>
+          <li>
+            <strong>Unconditional vs. valid-suite conditioning:</strong> In unconditional mode, suites failing syntax parsing, import resolution, or the three-run unmutated flakiness gate receive 0.0% kill rate and 0.0% line coverage. Conditional on passing the validity gate (1,485 of 2,780 suites), the Coverage&ndash;Mutation Gap column reports line coverage minus mutation kill rate in percentage points.
+          </li>
+          <li>
+            <strong>Statistical uncertainty &amp; Pareto frontier:</strong> All 95% confidence intervals use 2,000-replicate package-clustered bootstrap resampling so functions within the same repository do not inflate precision. Square Pareto markers denote models not cost-quality dominated on unconditional kill rate and Batch API cost per 100 tasks.
+          </li>
+        </ol>
+      </section>
+
+      <!-- 4. Publication-Grade Inline SVG Figures -->
+      <section class="section" id="figures" aria-labelledby="figures-heading">
+        <div class="section-header">
+          <div class="section-heading-group">
+            <p class="section-label">Empirical Analysis</p>
+            <h2 id="figures-heading">Scaling, Coverage Gaps, and Fault Survival</h2>
+            <p class="section-lead">
+              All figures render directly from the exported v1.1.0 benchmark artifacts with interactive keyboard and pointer inspection.
+            </p>
+          </div>
+        </div>
+
+        <!-- Figure 1: Cost-Quality Pareto Frontier -->
+        <figure class="figure-block figure-first" id="figure-1">
+          <div class="figure-header">
+            <p class="figure-number">Figure 1</p>
+            <h3 class="figure-title">Cost&ndash;Quality Pareto Frontier Across Eight Gemini Models</h3>
+            <p class="figure-subtitle">
+              Unconditional mutation kill rate with 95% package-clustered confidence intervals versus Batch API cost per 100 tasks (logarithmic horizontal axis).
+            </p>
+          </div>
+          <div class="figure-stage" id="fig1-container"></div>
+          <figcaption class="figure-caption">
+            <strong>Reading Figure 1.</strong> Filled slate-navy points linked by the dashed polyline trace the six-model Pareto frontier from gemini-3.1-flash-lite ($0.25 per 100 tasks, 38.0% kill rate) to gemini-4-neon ($4.06, 76.2%). Hollow points mark cost-quality dominated models (gemini-3.8-flash on the full 426-variant panel and gemini-4-carbon on the 50-variant spot subset). Across the matched 150-task post-cutoff split, Gemini 4 introduces a +19.0 percentage-point step change over Gemini 3.8 Flash.
+          </figcaption>
+        </figure>
+
+        <!-- Figure 2: Coverage-Mutation Illusion + Operator Survival -->
+        <figure class="figure-block" id="figure-2">
+          <div class="figure-header">
+            <p class="figure-number">Figure 2</p>
+            <h3 class="figure-title">The Coverage&ndash;Mutation Illusion and Surviving Fault Classes</h3>
+            <p class="figure-subtitle">
+              Even when generated suites pass the 3&times; flakiness gate and execute 94&ndash;99% of source lines, weak assertions leave boundary and constant mutations undetected.
+            </p>
+          </div>
+          <div class="figure-grid-two">
+            <div>
+              <p class="subpanel-title">Panel A &middot; Valid Suites (n = 1,485) &middot; Line Coverage vs. Mutation Kill Rate</p>
+              <div class="figure-stage" id="fig2a-container"></div>
+            </div>
+            <div>
+              <p class="subpanel-title">Panel B &middot; Per-Operator Kill Rate (29,956 Mutants Executed)</p>
+              <div class="figure-stage" id="fig2b-container"></div>
+            </div>
+          </div>
+          <figcaption class="figure-caption">
+            <strong>Reading Figure 2.</strong> Panel A orders all eight models by valid-suite coverage&ndash;mutation gap (hollow circle: line coverage; filled dot: mutation kill rate). Budget tiers exhibit 8.7 to 10.6 percentage-point gaps despite exceeding 93% line coverage, whereas Gemini 3.7 Flash, 3.8 Flash, and Gemini 4 tighten the gap to 3.2&ndash;4.7 percentage points. Panel B shows why: Constant Replacement (CRP, 76.5% killed across 5,496 mutants) and Relational Boundary swaps (ROR, 79.5% across 2,238 mutants) survive far more often than unary negation or off-by-one edits.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- Figure 3: Dedicated Contamination Audit & Evaluation Efficiency -->
+      <section class="section" id="contamination" aria-labelledby="contamination-heading">
+        <div class="section-header">
+          <div class="section-heading-group">
+            <p class="section-label">Figure 3 &amp; Table 2 &middot; Memorization &amp; Efficiency Audits</p>
+            <h2 id="contamination-heading">Contamination Audit and Evaluation Efficiency</h2>
+            <p class="section-lead">
+              Difference-in-differences tests whether identifier obfuscation hurts pre-cutoff packages more than post-cutoff packages, alongside sequential stopping and cost-aware routing results.
+            </p>
+          </div>
+        </div>
+
+        <figure class="figure-block figure-first" id="figure-3">
+          <div class="figure-grid-two">
+            <div>
+              <p class="subpanel-title">Figure 3 &middot; Clustered Difference-in-Differences (Split C Drop &minus; Split P Drop)</p>
+              <div class="figure-stage" id="fig3-container"></div>
+              <figcaption class="figure-caption">
+                <strong>Reading Figure 3.</strong> Each point estimates the excess obfuscation drop on pre-cutoff Split C packages (n = 70) relative to post-cutoff Split P packages (n = 75), with 95% package-clustered bootstrap intervals. All three full-panel models span zero or sit negative, indicating no statistically significant positive pre-cutoff memorization effect despite 8&ndash;21 percentage-point sensitivity to identifier and docstring removal on both splits.
+              </figcaption>
+            </div>
+            <div>
+              <p class="subpanel-title">Table 2 &middot; Anytime-Valid Early Stopping &amp; 5-Fold CV Router</p>
+              <div id="efficiency-panel"></div>
+            </div>
+          </div>
+        </figure>
+      </section>
+
+      <!-- 5. Compact Methodology -->
+      <section class="section" id="methodology" aria-labelledby="methodology-heading">
+        <div class="section-header">
+          <div class="section-heading-group">
+            <p class="section-label">Protocol</p>
+            <h2 id="methodology-heading">Methodology</h2>
+          </div>
+        </div>
+        <div class="methodology-grid">
+          <div class="methodology-col">
+            <h3>Contamination-Controlled Corpus &amp; Obfuscation</h3>
+            <p>
+              Split P targets pure-Python packages first published to PyPI after 2026-12-01, discovered via dry-run guarded BigQuery metadata queries and verified by SHA-256 source-distribution digests inside pinned Linux x86_64 environments. Split C provides an established pre-2024-01-31 control cohort across seven packages.
+            </p>
+            <p>
+              Split O applies deterministic libcst transformations that rename function signatures, parameters, and local identifiers while stripping docstrings and comments. Strict one-to-one mutant parity is enforced between original and obfuscated variants across all eight mutation operators (AOR, ROR, LCR, CRP, NEG, RVR, SDL, and OBO).
+            </p>
+          </div>
+          <div class="methodology-col">
+            <h3>Isolated Grading &amp; Statistical Inference</h3>
+            <p>
+              Each generated pytest suite is graded in an ephemeral container sandbox with networking disabled, a read-only root filesystem, bounded memory and CPU quotas, and an in-memory scratch mount. Suites must pass three consecutive runs against the unmutated module before mutant execution begins; failing or flaky suites score zero unconditionally.
+            </p>
+            <p>
+              All reported 95% confidence intervals use 2,000-replicate bootstrap resampling clustered at the package level to account for intra-repository correlation. Pairwise sequential stopping uses anytime-valid empirical-Bernstein confidence sequences at alpha = 0.05, and cost-aware routing is evaluated via package-grouped five-fold cross-validation.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Citation & Footer -->
+    <footer class="site-footer" id="cite">
+      <div class="cite-header">
+        <div>
+          <p class="section-label">Citation</p>
+          <h2>BibTeX</h2>
+        </div>
+        <button type="button" class="copy-btn" id="copy-bibtex-btn" data-copied="false" aria-live="polite">
+          Copy BibTeX
+        </button>
+      </div>
+      <pre class="bibtex-block" id="bibtex-source">@misc{seth2026mutantbench,
+  title        = {MutantBench: Contamination-Controlled Mutation Testing Benchmark for LLM-Generated Python Unit Tests},
+  author       = {Seth, Ishaan},
+  year         = {2026},
+  month        = dec,
+  version      = {1.1.0},
+  publisher    = {GitHub and Hugging Face Hub},
+  url          = {https://github.com/ishaanseth/mutantbench},
+  note         = {Dataset: https://huggingface.co/datasets/ishaanseth/mutantbench}
+}</pre>
+      <div class="footer-bar">
+        <span>MutantBench v1.1.0 &middot; Apache-2.0 License &middot; Data exported directly from verified GCP and Gemini Batch API runs.</span>
+        <div class="footer-links">
+          <a href="https://github.com/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+          <a href="https://huggingface.co/datasets/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">Hugging Face Dataset</a>
+          <a href="./leaderboard.json">Raw JSON (v1.1.0)</a>
+          <a href="./analysis_summary.json">Analysis Summary JSON</a>
+        </div>
+      </div>
+    </footer>
   </div>
-  <table id="leaderboard">
-    <thead>
-      <tr>
-        <th>Model</th>
-        <th>Kill Rate (95% Clustered CI)</th>
-        <th>Line Coverage*</th>
-        <th>Validity Rate</th>
-        <th>Contamination DiD</th>
-        <th>Batch Cost / 100 Tasks</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
-  <section class="notes">
-    <strong>Evaluation Notes</strong>
-    <ul>
-      <li><strong>Scope &amp; thinking config:</strong> All runs used the Gemini Batch API with <code>thinking_level: "low"</code>, except <code>gemini-3.5-flash-lite</code> which used <code>thinking_level: "minimal"</code>. <code>gemini-4-carbon</code> was evaluated on a package-stratified <code>n=50</code> post-cutoff (<code>Split P</code>) spot-check subset; <code>gemini-4-neon</code>, <code>gemini-3.7-flash</code>, <code>gemini-3.6-flash</code>, and <code>gemini-3.5-flash-lite</code> on the matched <code>n=150</code> stratified <code>Split P</code> subset; and <code>gemini-4-hydrogen</code>, <code>gemini-3.8-flash</code>, and <code>gemini-3.1-flash-lite</code> (<code>k=3</code>) across all <code>426</code> (<code>P + C + O</code>) variants.</li>
-      <li><strong>*Unconditional vs. valid-suite coverage:</strong> Main-table Line Coverage and Kill Rate include invalid/flaky suites scored as <code>0.0%</code>. Conditional on passing the 3x-flakiness validity gate (<code>1,485 / 2,780</code> valid suites), Flash-Lite and early 3.x models show wide coverage&ndash;mutation gaps (<code>gemini-3.5-flash-lite</code>: <code>96.6%</code> line coverage vs. <code>86.0%</code> kill rate, <code>10.6 pp</code> gap; <code>gemini-3.1-flash-lite</code>: <code>93.8%</code> vs. <code>84.1%</code>, <code>9.7 pp</code> gap; <code>gemini-3.6-flash</code>: <code>97.6%</code> vs. <code>88.9%</code>, <code>8.7 pp</code> gap), whereas <code>gemini-3.7-flash</code>, <code>gemini-3.8-flash</code>, and Gemini 4 models reach <code>97.8&ndash;99.1%</code> line coverage vs. <code>93.3&ndash;95.5%</code> kill rate (<code>3.2&ndash;4.7 pp</code> gap).</li>
-      <li><strong>Confidence intervals:</strong> 95% CIs use package-clustered bootstrap resampling (2,000 replicates).</li>
-    </ul>
-  </section>
+
+  <!-- Shared Accessible SVG Tooltip -->
+  <div class="svg-tooltip" id="svg-tooltip" role="tooltip" data-visible="false" aria-hidden="true"></div>
+
   <script src="./app.js"></script>
 </body>
 </html>
