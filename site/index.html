@@ -8,6 +8,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("mb-theme");
+        var theme =
+          saved === "dark" || saved === "light"
+            ? saved
+            : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -28,6 +42,10 @@
         <a class="nav-ext" href="https://github.com/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a class="nav-ext" href="https://huggingface.co/datasets/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">Hugging Face</a>
         <a class="nav-ext" href="./leaderboard.json">Raw JSON</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true"></span>
+          <span class="theme-label">Dark</span>
+        </button>
       </nav>
     </header>
 
@@ -98,6 +116,15 @@
 
         <div class="table-scroll">
           <table class="booktabs" id="leaderboard-table">
+            <colgroup>
+              <col style="width: 24.0%" />
+              <col style="width: 15.5%" />
+              <col style="width: 15.0%" />
+              <col style="width: 20.5%" />
+              <col style="width: 8.0%" />
+              <col style="width: 9.5%" />
+              <col style="width: 7.5%" />
+            </colgroup>
             <thead>
               <tr>
                 <th scope="col" aria-sort="none">
@@ -105,32 +132,52 @@
                     <span>Model</span><span class="sort-indicator" aria-hidden="true"></span>
                   </button>
                 </th>
-                <th scope="col">Scope</th>
+                <th scope="col">
+                  <div class="scope-grid" aria-label="Scope: Split, Suites, Thinking Effort">
+                    <span class="scope-split">Split</span>
+                    <span class="scope-n" id="scope-n-header">Suites</span>
+                    <span class="scope-think">Think</span>
+                  </div>
+                </th>
                 <th scope="col" data-numeric="true" aria-sort="descending">
                   <button type="button" class="sort-btn" data-sort="kill_rate" data-active="true">
-                    <span>Kill Rate (95% CI)</span><span class="sort-indicator" aria-hidden="true">&#9660;</span>
+                    <span class="sort-indicator" aria-hidden="true">&#9660;</span><span>Kill Rate (95% CI)</span>
                   </button>
+                </th>
+                <th scope="col" class="whisker-col" aria-label="Kill Rate 95% CI Distribution (0% to 100%)">
+                  <svg class="whisker-header-svg" viewBox="0 0 212 22" role="img" aria-hidden="true">
+                    <text x="14" y="11" text-anchor="middle" class="whisker-axis-tick">0%</text>
+                    <text x="60" y="11" text-anchor="middle" class="whisker-axis-tick">25</text>
+                    <text x="106" y="11" text-anchor="middle" class="whisker-axis-tick">50</text>
+                    <text x="152" y="11" text-anchor="middle" class="whisker-axis-tick">75</text>
+                    <text x="198" y="11" text-anchor="middle" class="whisker-axis-tick">100%</text>
+                    <line x1="14" y1="16" x2="14" y2="21" stroke="var(--ink-muted)" stroke-width="1" />
+                    <line x1="60" y1="17" x2="60" y2="21" stroke="var(--ink-muted)" stroke-width="1" />
+                    <line x1="106" y1="16" x2="106" y2="21" stroke="var(--ink-muted)" stroke-width="1" />
+                    <line x1="152" y1="17" x2="152" y2="21" stroke="var(--ink-muted)" stroke-width="1" />
+                    <line x1="198" y1="16" x2="198" y2="21" stroke="var(--ink-muted)" stroke-width="1" />
+                  </svg>
                 </th>
                 <th scope="col" data-numeric="true" aria-sort="none">
                   <button type="button" class="sort-btn" data-sort="line_coverage">
-                    <span>Line Cov</span><span class="sort-indicator" aria-hidden="true"></span>
+                    <span class="sort-indicator" aria-hidden="true"></span><span>Line Cov</span>
                   </button>
                 </th>
                 <th scope="col" data-numeric="true" aria-sort="none">
                   <button type="button" class="sort-btn" data-sort="secondary_metric" id="secondary-col-btn">
-                    <span id="secondary-col-label">Validity Rate</span><span class="sort-indicator" aria-hidden="true"></span>
+                    <span class="sort-indicator" aria-hidden="true"></span><span id="secondary-col-label">Validity</span>
                   </button>
                 </th>
                 <th scope="col" data-numeric="true" aria-sort="none">
                   <button type="button" class="sort-btn" data-sort="cost_per_100_tasks_usd" title="Batch API Cost per 100 Tasks (USD)">
-                    <span>Cost / 100</span><span class="sort-indicator" aria-hidden="true"></span>
+                    <span class="sort-indicator" aria-hidden="true"></span><span>Cost / 100</span>
                   </button>
                 </th>
               </tr>
             </thead>
             <tbody id="leaderboard-tbody">
               <tr>
-                <td colspan="6" class="mono">Loading verified v1.1.0 benchmark data&hellip;</td>
+                <td colspan="7" class="mono">Loading verified v1.1.0 benchmark data&hellip;</td>
               </tr>
             </tbody>
           </table>
@@ -138,7 +185,7 @@
 
         <ol class="table-footnotes">
           <li>
-            <strong>Panel scope &amp; thinking configuration:</strong> All runs used the Gemini Batch API with low thinking effort, except gemini-3.5-flash-lite (footnote 2), which ran with minimal thinking effort to cap thinking-token spend. Gemini-4-carbon (footnote 1) was evaluated on a package-stratified 50-variant Split P spot-check subset; gemini-4-neon, gemini-3.7-flash, gemini-3.6-flash, and gemini-3.5-flash-lite on the matched 150-variant Split P subset; and gemini-4-hydrogen, gemini-3.8-flash, and gemini-3.1-flash-lite (three samples per variant) across all 426 variants (Splits P, C, and O).
+            <strong>Panel scope &amp; thinking configuration:</strong> All runs used the Gemini Batch API with low thinking effort, except gemini-3.5-flash-lite (superscript 2), which ran with minimal thinking effort to cap thinking-token spend. Gemini-4-carbon (superscript 1) was evaluated on a package-stratified 50-variant Split P spot-check subset; gemini-4-neon, gemini-3.7-flash, gemini-3.6-flash, and gemini-3.5-flash-lite on the matched 150-variant Split P subset; gemini-4-hydrogen and gemini-3.8-flash across all 426 variants (Splits P, C, and O); and gemini-3.1-flash-lite (superscript 3) with three independent samples per variant across all 426 variants (1,278 suites).
           </li>
           <li>
             <strong>Unconditional vs. valid-suite conditioning:</strong> In unconditional mode, suites failing syntax parsing, import resolution, or the three-run unmutated flakiness gate receive 0.0% kill rate and 0.0% line coverage. Conditional on passing the validity gate (1,485 of 2,780 suites), the Coverage&ndash;Mutation Gap column reports line coverage minus mutation kill rate in percentage points.
