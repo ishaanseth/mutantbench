@@ -32,13 +32,33 @@ panel:
   gemini-3.5-flash-lite:
     published_cutoff: "2026-03-31"
     fallback_only: true
-    samples_k: 3
-    variants: 700
-    splits: ["P", "C", "O"]
+    samples_k: 1
+    variants: 150
+    splits: ["P_stratified"]
     thinking_budget: null
     thinking_level: "minimal"
     expected_thinking_tokens: 256
-    max_output_tokens: 2048
+    max_output_tokens: 3072
+
+  gemini-3.6-flash:
+    published_cutoff: "2026-03-31"
+    samples_k: 1
+    variants: 150
+    splits: ["P_stratified"]
+    thinking_budget: null
+    thinking_level: "low"
+    expected_thinking_tokens: 1024
+    max_output_tokens: 4096
+
+  gemini-3.7-flash:
+    published_cutoff: "2026-03-31"
+    samples_k: 1
+    variants: 150
+    splits: ["P_stratified"]
+    thinking_budget: null
+    thinking_level: "low"
+    expected_thinking_tokens: 1024
+    max_output_tokens: 4096
 
   gemini-3.8-flash:
     published_cutoff: "2026-03-31"

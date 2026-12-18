@@ -21,11 +21,15 @@ from mutantbench.discover.screening import SplitName, discover_packages
 from mutantbench.discover.snapshot import load_snapshot_manifest, snapshot_packages
 from mutantbench.envs.build import generate_cloudbuild_config
 from mutantbench.envs.lockgen import env_dir_name, generate_lockfiles_for_snapshots
-from mutantbench.export.hf_dataset import export_dataset_release
+from mutantbench.export.hf_dataset import export_dataset_release, publish_dataset_to_hf_hub
 from mutantbench.export.leaderboard import export_leaderboard_from_analysis
 from mutantbench.grade.scoring import grade_suite
 from mutantbench.infra.decommission import evaluate_decommission_status
-from mutantbench.infra.orchestrator import run_full_benchmark
+from mutantbench.infra.orchestrator import (
+    load_hf_token_in_memory,
+    run_delta_models,
+    run_full_benchmark,
+)
 from mutantbench.infra.preflight import parse_quota_payloads, run_gcloud_preflight
 from mutantbench.llm.batch import (
     collect_batch_job,
@@ -919,6 +923,69 @@ def cmd_run_full(
         spot_workers=spot_workers,
     )
     typer.echo(json.dumps(res, indent=2))
+
+
+@app.command("run-delta")
+def cmd_run_delta(
+    models: str = typer.Option(
+        "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.7-flash",
+        help="Comma-separated model IDs to batch-generate, Spot-grade, BQ-append, and re-analyze.",
+    ),
+    delta_tag: str = typer.Option("v11", help="Delta run tag (e.g. v11)."),
+    project_id: str = typer.Option("mutantbench-ishaanseth", help="Target GCP project ID."),
+    region: str = typer.Option("us-central1", help="GCP region."),
+    zone: str = typer.Option("us-central1-a", help="Primary Spot VM zone."),
+    base_image_version: str = typer.Option("v1", help="Artifact Registry mb-envs/mb-worker tag."),
+    spot_workers: int = typer.Option(6, help="Parallel sandbox workers on c2d-highcpu-8 Spot VM."),
+) -> None:
+    """Incrementally benchmark additional Gemini models, append to BQ, and refresh exports."""
+    model_list = [m.strip() for m in models.split(",") if m.strip()]
+    res = run_delta_models(
+        models=model_list,
+        delta_tag=delta_tag,
+        project_id=project_id,
+        region=region,
+        zone=zone,
+        base_image_version=base_image_version,
+        spot_workers=spot_workers,
+    )
+    typer.echo(json.dumps(res, indent=2))
+
+
+@app.command("publish-hf")
+def cmd_publish_hf(
+    repo_id: str = typer.Option("ishaanseth/mutantbench", help="Target Hugging Face dataset repo."),
+    release_dir: Path = typer.Option(
+        Path("data/release"), help="Directory containing variants.parquet and executions.parquet."
+    ),
+    analysis_report: Path = typer.Option(
+        Path("data/analysis/analysis_report.json"), help="Analysis report JSON for Dataset Card."
+    ),
+    leaderboard_json: Path = typer.Option(
+        Path("site/leaderboard.json"), help="Static leaderboard JSON to bundle alongside Parquet."
+    ),
+    project_id: str = typer.Option(
+        "mutantbench-ishaanseth", help="GCP project hosting Secret Manager HF token."
+    ),
+    secret_name: str = typer.Option(
+        "mutantbench-hf-token", help="GCP Secret Manager secret name for HF write token."
+    ),
+    commit_message: str = typer.Option(
+        "Publish MutantBench v1.1.0 dataset (8 Gemini models)",
+        help="Hugging Face Hub commit message.",
+    ),
+) -> None:
+    """Publish Parquet dataset splits and Dataset Card to Hugging Face Hub."""
+    tok = load_hf_token_in_memory(project_id=project_id, secret_name=secret_name)
+    url = publish_dataset_to_hf_hub(
+        repo_id=repo_id,
+        release_dir=release_dir,
+        analysis_report_path=analysis_report,
+        site_leaderboard_path=leaderboard_json,
+        hf_token=tok,
+        commit_message=commit_message,
+    )
+    typer.echo(json.dumps({"dataset_url": url, "repo_id": repo_id}, indent=2))
 
 
 def main() -> None:

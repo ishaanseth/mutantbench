@@ -90,6 +90,39 @@ def load_gemini_api_key_in_memory(
     return len(key)
 
 
+def load_hf_token_in_memory(
+    project_id: str = DEFAULT_PROJECT_ID,
+    secret_name: str = "mutantbench-hf-token",
+) -> str:
+    """Load HF_TOKEN into memory from Secret Manager; never print, log, or write to disk."""
+    existing = os.environ.get("HF_TOKEN", "").strip()
+    if existing:
+        return existing
+
+    gcloud_bin = resolve_gcp_binary("gcloud")
+    proc = subprocess.run(
+        [
+            gcloud_bin,
+            "secrets",
+            "versions",
+            "access",
+            "latest",
+            f"--secret={secret_name}",
+            f"--project={project_id}",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    tok = proc.stdout.strip()
+    if not tok:
+        raise RuntimeError(
+            f"Secret '{secret_name}' in project '{project_id}' returned an empty payload."
+        )
+    _log(f"Loaded Hugging Face token into memory from Secret Manager ({len(tok)} chars).")
+    return tok
+
+
 def _check_gcs_lock(project_id: str, bucket_name: str) -> None:
     from google.cloud import storage  # type: ignore[import-untyped]
 
@@ -242,16 +275,24 @@ def _preflight_local_gcp(project_id: str, bucket_name: str) -> None:
     verify_zero_idle_vms_and_disks(project_id, cleanup_stopping=True)
 
 
-def _create_posix_tar_gz(archive_path: Path, repo_root: Path, rel_paths: list[str]) -> None:
+def _create_posix_tar_gz(
+    archive_path: Path,
+    repo_root: Path,
+    rel_paths: list[str],
+    *,
+    remap: dict[str, str] | None = None,
+) -> None:
     """Build a .tar.gz archive with POSIX forward-slash member names from Windows or Linux."""
     archive_path.parent.mkdir(parents=True, exist_ok=True)
+    path_map = remap or {}
     with tarfile.open(archive_path, "w:gz") as tf:
         for rel in rel_paths:
             full = repo_root / rel
             if not full.exists():
                 raise FileNotFoundError(f"Missing path for Spot bundle: {full}")
             if full.is_file():
-                tf.add(full, arcname=Path(rel).as_posix())
+                arc_name = path_map.get(rel, Path(rel).as_posix())
+                tf.add(full, arcname=arc_name)
             else:
                 for item in sorted(full.rglob("*")):
                     if "__pycache__" in item.parts or item.suffix == ".pyc":
@@ -301,6 +342,7 @@ def _run_spot_job(
     job_mode: str,
     input_tar: Path,
     spot_workers: int,
+    extract_root: Path | None = None,
 ) -> dict[str, Any]:
     from google.cloud import storage  # type: ignore[import-untyped]
 
@@ -437,7 +479,9 @@ def _run_spot_job(
 
     out_tar = job_dir / "output.tar.gz"
     bucket.blob(f"jobs/{job_id}/output.tar.gz").download_to_filename(str(out_tar), timeout=600)
-    _safe_extract_tar_gz(out_tar, repo_root)
+    dest_root = extract_root or repo_root
+    dest_root.mkdir(parents=True, exist_ok=True)
+    _safe_extract_tar_gz(out_tar, dest_root)
     return done_payload
 
 
@@ -1107,6 +1151,270 @@ def run_full_benchmark(
             dataset_version=dataset_version,
         )
     return out
+
+
+def run_delta_models(
+    *,
+    models: list[str],
+    delta_tag: str = "v11",
+    project_id: str = DEFAULT_PROJECT_ID,
+    region: str = DEFAULT_REGION,
+    zone: str = DEFAULT_ZONE,
+    bucket_name: str | None = None,
+    base_image_version: str = "v1",
+    spot_workers: int = 6,
+) -> dict[str, Any]:
+    """Batch-generate, Spot-grade, free-BQ-append, and re-analyze an incremental set of models."""
+    from google.cloud import bigquery, storage  # type: ignore[import-untyped]
+
+    repo_root = default_repo_root()
+    bucket = bucket_name or f"{project_id}-mb-artifacts"
+    _preflight_local_gcp(project_id, bucket)
+    load_gemini_api_key_in_memory(project_id=project_id)
+
+    pricing_cfg = load_pricing_config()
+    models_cfg = load_models_config()
+    budgets_cfg = load_budgets_config()
+    ledger = SQLiteLedger(repo_root / "data" / "ledger.sqlite3")
+    guard = BudgetGuard(pricing_cfg, budgets_cfg, ledger)
+
+    variants_path = repo_root / "data" / "variants" / "task_variants.json"
+    snaps_path = repo_root / "data" / "snapshots" / "snapshot_manifest.json"
+    pilot_calib_path = repo_root / "data" / f"pilot_{base_image_version}" / "pilot_calibration.json"
+    batches_dir = repo_root / "data" / "batches"
+    batches_dir.mkdir(parents=True, exist_ok=True)
+    submitted_manifest = batches_dir / f"submitted_jobs_{delta_tag}.json"
+    collected_manifest = batches_dir / f"collected_jobs_{delta_tag}.json"
+    delta_gens_path = batches_dir / f"delta_{delta_tag}_generations.jsonl"
+    all_gens_path = batches_dir / "all_generations.jsonl"
+    io_lock = threading.Lock()
+
+    def _load_submitted() -> dict[str, dict[str, Any]]:
+        if not submitted_manifest.is_file():
+            return {}
+        rows = json.loads(submitted_manifest.read_text(encoding="utf-8"))
+        return {f"{r['model']}::{r['split']}": r for r in rows}
+
+    def _load_collected() -> set[str]:
+        if not collected_manifest.is_file():
+            return set()
+        return set(json.loads(collected_manifest.read_text(encoding="utf-8")))
+
+    def _run_one_model(model: str) -> list[dict[str, Any]]:
+        allow_dom = model == "gemini-3.5-flash-lite"
+        with io_lock:
+            prep = generate_batch_for_variants(
+                variants_path,
+                snaps_path,
+                batches_dir,
+                model=model,
+                split="PANEL",
+                guard=guard,
+                models_cfg=models_cfg,
+                pilot_calibration_path=pilot_calib_path if pilot_calib_path.is_file() else None,
+                allow_dominated_fallback=allow_dom,
+            )
+            chunks = _split_batch_jsonl_into_chunks(prep.jsonl_path, max_chunk_tokens=1_500_000)
+            total_reqs = max(prep.projection.n_requests, 1)
+            total_proj = prep.projection.projected_usd
+        _log(
+            f"[delta {delta_tag} | {model}] Prepared {prep.projection.n_requests} reqs in "
+            f"{len(chunks)} chunk(s) (projected=${total_proj:.4f})."
+        )
+
+        out_rows: list[dict[str, Any]] = []
+        for idx, (chunk_path, chunk_reqs) in enumerate(chunks, start=1):
+            split_tag = f"PANEL_{delta_tag}_c{idx:02d}" if len(chunks) > 1 else f"PANEL_{delta_tag}"
+            chunk_proj = round(total_proj * (chunk_reqs / total_reqs), 6)
+            with io_lock:
+                sub_map = _load_submitted()
+                col_set = _load_collected()
+                key = f"{model}::{split_tag}"
+                if key in sub_map:
+                    job_rec = sub_map[key]
+                else:
+                    sub = submit_batch_jsonl(
+                        jsonl_path=chunk_path,
+                        model=model,
+                        split=split_tag,
+                        projected_usd=chunk_proj,
+                        guard=guard,
+                        ledger=ledger,
+                        jobs_manifest_path=submitted_manifest,
+                        run_id=f"batch_{delta_tag}",
+                        allow_dominated_fallback=allow_dom,
+                    )
+                    job_rec = asdict(sub)
+                jname = str(job_rec["job_name"])
+                if jname in col_set:
+                    _log(f"[{model} {split_tag}] Already collected {jname}; skipping.")
+                    continue
+
+            _log(f"[{model} {split_tag}] Polling Batch job {jname}...")
+            tmp_gen = batches_dir / f"{model}_{split_tag}_generations.jsonl"
+            if tmp_gen.exists():
+                tmp_gen.unlink()
+            col = collect_batch_job(
+                job_name=jname,
+                model=model,
+                reservation_call_id=str(job_rec.get("call_id") or "") or None,
+                output_generations_jsonl=tmp_gen,
+                pricing_cfg=pricing_cfg,
+                guard=guard,
+                ledger=ledger,
+                run_id=f"batch_{delta_tag}",
+                wait=True,
+                poll_interval_seconds=25.0,
+            )
+            with io_lock:
+                if tmp_gen.is_file():
+                    with delta_gens_path.open("a", encoding="utf-8") as dfh:
+                        dfh.write(tmp_gen.read_text(encoding="utf-8"))
+                col_set = _load_collected()
+                col_set.add(jname)
+                collected_manifest.write_text(
+                    json.dumps(sorted(col_set), indent=2) + "\n", encoding="utf-8"
+                )
+            col_d = asdict(col)
+            col_d["generations_jsonl"] = str(delta_gens_path)
+            out_rows.append(col_d)
+            _log(
+                f"[{model} {split_tag}] Collected {col.responses_written} ok, "
+                f"{col.errors_count} err"
+                f", cost=${col.total_cost_usd:.4f}, cache_hit={col.cache_hit_ratio:.2%}"
+            )
+        return out_rows
+
+    collected_batch: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=max(1, len(models))) as pool:
+        for fut in [pool.submit(_run_one_model, m) for m in models]:
+            collected_batch.extend(fut.result())
+
+    # Deduplicate-append delta generations into all_generations.jsonl
+    existing_gen_ids: set[str] = set()
+    if all_gens_path.is_file():
+        for ln in all_gens_path.read_text(encoding="utf-8").splitlines():
+            if ln.strip():
+                existing_gen_ids.add(str(json.loads(ln)["generation_id"]))
+    new_gen_lines = [
+        ln
+        for ln in delta_gens_path.read_text(encoding="utf-8").splitlines()
+        if ln.strip() and str(json.loads(ln)["generation_id"]) not in existing_gen_ids
+    ]
+    if new_gen_lines:
+        with all_gens_path.open("a", encoding="utf-8") as afh:
+            afh.write("\n".join(new_gen_lines) + "\n")
+    _log(f"Appended {len(new_gen_lines)} new delta generations into all_generations.jsonl.")
+
+    # Grade ONLY delta_gens_path on ephemeral 1 x c2d-highcpu-8 Spot VM (reuses mb-envs:v1)
+    delta_rel = delta_gens_path.relative_to(repo_root).as_posix()
+    input_tar = repo_root / "data" / "jobs" / f"execute_{delta_tag}_input.tar.gz"
+    _create_posix_tar_gz(
+        input_tar,
+        repo_root,
+        ["data/snapshots", "data/variants", delta_rel],
+        remap={delta_rel: "data/batches/all_generations.jsonl"},
+    )
+    job_id = f"execute-{delta_tag}"
+    delta_extract_root = repo_root / "data" / "jobs" / job_id / "extracted"
+    done = _run_spot_job(
+        repo_root=repo_root,
+        project_id=project_id,
+        region=region,
+        zone=zone,
+        bucket_name=bucket,
+        dataset_version=base_image_version,
+        job_id=job_id,
+        job_mode="execute",
+        input_tar=input_tar,
+        spot_workers=spot_workers,
+        extract_root=delta_extract_root,
+    )
+
+    # Deduplicate-append delta execution & mutant rows into master data/results/ JSONLs
+    master_exec = repo_root / "data" / "results" / "executions.jsonl"
+    master_mut = repo_root / "data" / "results" / "mutant_results.jsonl"
+    delta_exec = delta_extract_root / "data" / "results" / "executions.jsonl"
+    delta_mut = delta_extract_root / "data" / "results" / "mutant_results.jsonl"
+
+    seen_exec_gids: set[str] = set()
+    if master_exec.is_file():
+        for ln in master_exec.read_text(encoding="utf-8").splitlines():
+            if ln.strip():
+                seen_exec_gids.add(str(json.loads(ln)["generation_id"]))
+    add_exec = [
+        ln
+        for ln in delta_exec.read_text(encoding="utf-8").splitlines()
+        if ln.strip() and str(json.loads(ln)["generation_id"]) not in seen_exec_gids
+    ]
+    if add_exec:
+        with master_exec.open("a", encoding="utf-8") as efh:
+            efh.write("\n".join(add_exec) + "\n")
+
+    add_mut = [
+        ln
+        for ln in delta_mut.read_text(encoding="utf-8").splitlines()
+        if ln.strip() and str(json.loads(ln)["generation_id"]) not in seen_exec_gids
+    ]
+    if add_mut:
+        with master_mut.open("a", encoding="utf-8") as mfh:
+            mfh.write("\n".join(add_mut) + "\n")
+
+    # Free BigQuery Load Jobs ONLY for delta shards
+    gcs = storage.Client(project=project_id)
+    gcs_bucket = gcs.bucket(bucket)
+    gen_gcs_obj = f"jobs/{job_id}/generations.jsonl"
+    gcs_bucket.blob(gen_gcs_obj).upload_from_filename(str(delta_gens_path), timeout=600)
+
+    bq_client = bigquery.Client(project=project_id)
+    load_jobs = {
+        "generations": load_jsonl_to_bigquery(
+            table_name="generations",
+            gcs_uri=f"gs://{bucket}/{gen_gcs_obj}",
+            project_id=project_id,
+            bq_client=bq_client,
+        ),
+        "executions": load_jsonl_to_bigquery(
+            table_name="executions",
+            gcs_uri=f"gs://{bucket}/jobs/{job_id}/executions.jsonl",
+            project_id=project_id,
+            bq_client=bq_client,
+        ),
+        "mutant_results": load_jsonl_to_bigquery(
+            table_name="mutant_results",
+            gcs_uri=f"gs://{bucket}/jobs/{job_id}/mutant_results.jsonl",
+            project_id=project_id,
+            bq_client=bq_client,
+        ),
+    }
+    bq_rows = {
+        tbl: int(bq_client.get_table(f"{project_id}.mutantbench.{tbl}").num_rows or 0)
+        for tbl in ("generations", "executions", "mutant_results")
+    }
+
+    stage6 = stage_6_analyze_and_export(
+        repo_root=repo_root,
+        project_id=project_id,
+        bucket_name=bucket,
+        dataset_version=delta_tag,
+    )
+    final_sum = ledger.summary()
+    return {
+        "delta_tag": delta_tag,
+        "models_added": models,
+        "batch_collected": collected_batch,
+        "spot_done": done,
+        "appended_executions": len(add_exec),
+        "appended_mutants": len(add_mut),
+        "bq_load_jobs": load_jobs,
+        "bq_table_rows": bq_rows,
+        "gemini_spent_usd": final_sum.spent_usd,
+        "gemini_headroom_usd": round(
+            budgets_cfg.gemini.mutantbench_cap_usd - final_sum.spent_usd - final_sum.in_flight_usd,
+            6,
+        ),
+        "stage6": stage6,
+    }
 
 
 if __name__ == "__main__":

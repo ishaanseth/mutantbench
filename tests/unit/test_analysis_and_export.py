@@ -17,7 +17,7 @@ from mutantbench.analysis.pareto import ModelPoint, analyze_executions_jsonl, pa
 from mutantbench.analysis.router import evaluate_cost_aware_router, extract_router_features
 from mutantbench.analysis.sequential import anytime_valid_paired_cs
 from mutantbench.discover.pypi import parse_pypi_rss_xml
-from mutantbench.export.hf_dataset import export_dataset_release
+from mutantbench.export.hf_dataset import build_hf_dataset_card, export_dataset_release
 from mutantbench.export.leaderboard import export_leaderboard_from_analysis
 
 
@@ -252,3 +252,9 @@ def test_analyze_wires_generations_cost_did_sequential_cs_and_router(tmp_path: P
     assert "m_cheap_vs_m_strong" in rep["sequential_comparisons"]
     assert rep["router"] is not None
     assert rep["runtime_stats"]["total_executions"] == len(execs)
+
+    card = build_hf_dataset_card(repo_id="ishaanseth/mutantbench", analysis_report=rep)
+    assert "config_name: executions" in card
+    assert "config_name: variants" in card
+    assert 'load_dataset("ishaanseth/mutantbench"' in card
+    assert "`m_strong`" in card

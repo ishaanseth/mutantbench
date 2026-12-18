@@ -31,6 +31,7 @@ gcp = [
     "google-cloud-storage>=2.18.0",
 ]
 analysis = [
+    "huggingface-hub>=0.26.0",
     "lightgbm>=4.5.0",
     "numpy>=1.26.0",
     "pyarrow>=17.0.0",
