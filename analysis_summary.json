@@ -1,6 +1,6 @@
 {
   "corpus": {
-    "models_count": 9,
+    "models_count": 15,
     "packages_total": 22,
     "packages_split_p": 15,
     "packages_split_c": 7,
@@ -38,6 +38,11 @@
       "model": "gemini-helium",
       "cost_usd": 1.5349,
       "kill_rate": 0.732694
+    },
+    {
+      "model": "gemini-helium@medium",
+      "cost_usd": 2.1928,
+      "kill_rate": 0.746416
     },
     {
       "model": "gemini-4-neon",
@@ -144,6 +149,26 @@
         -0.011287
       ]
     },
+    "gemini-3.1-flash-lite_vs_gemini-4-hydrogen@high": {
+      "n_total": 90,
+      "stopped_at": 49,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.4556,
+      "final_cs": [
+        -0.700448,
+        -0.016131
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-4-hydrogen@medium": {
+      "n_total": 90,
+      "stopped_at": 45,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.5,
+      "final_cs": [
+        -0.72546,
+        -0.01359
+      ]
+    },
     "gemini-3.1-flash-lite_vs_gemini-4-neon": {
       "n_total": 150,
       "stopped_at": 47,
@@ -154,6 +179,26 @@
         -0.01067
       ]
     },
+    "gemini-3.1-flash-lite_vs_gemini-4-neon@high": {
+      "n_total": 90,
+      "stopped_at": 56,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.3778,
+      "final_cs": [
+        -0.599254,
+        -0.002318
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 46,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.4889,
+      "final_cs": [
+        -0.708199,
+        -0.002012
+      ]
+    },
     "gemini-3.1-flash-lite_vs_gemini-helium": {
       "n_total": 426,
       "stopped_at": 68,
@@ -162,6 +207,26 @@
       "final_cs": [
         -0.495507,
         -5e-05
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 36,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.6,
+      "final_cs": [
+        -0.911087,
+        -0.014562
+      ]
+    },
+    "gemini-3.1-flash-lite_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 32,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.6444,
+      "final_cs": [
+        -0.996983,
+        -0.003279
       ]
     },
     "gemini-3.5-flash-lite_vs_gemini-3.6-flash": {
@@ -214,6 +279,26 @@
         -0.002669
       ]
     },
+    "gemini-3.5-flash-lite_vs_gemini-4-hydrogen@high": {
+      "n_total": 90,
+      "stopped_at": 79,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.1222,
+      "final_cs": [
+        -0.482667,
+        -0.003375
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-4-hydrogen@medium": {
+      "n_total": 90,
+      "stopped_at": 61,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.3222,
+      "final_cs": [
+        -0.578716,
+        -0.004129
+      ]
+    },
     "gemini-3.5-flash-lite_vs_gemini-4-neon": {
       "n_total": 150,
       "stopped_at": 56,
@@ -224,6 +309,26 @@
         -0.005841
       ]
     },
+    "gemini-3.5-flash-lite_vs_gemini-4-neon@high": {
+      "n_total": 90,
+      "stopped_at": 75,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.1667,
+      "final_cs": [
+        -0.487271,
+        -0.008062
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 61,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.3222,
+      "final_cs": [
+        -0.584431,
+        -0.001831
+      ]
+    },
     "gemini-3.5-flash-lite_vs_gemini-helium": {
       "n_total": 150,
       "stopped_at": 51,
@@ -232,6 +337,26 @@
       "final_cs": [
         -0.686898,
         -0.000377
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 49,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.4556,
+      "final_cs": [
+        -0.687787,
+        -0.005937
+      ]
+    },
+    "gemini-3.5-flash-lite_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 49,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.4556,
+      "final_cs": [
+        -0.735595,
+        -0.017578
       ]
     },
     "gemini-3.6-flash_vs_gemini-3.7-flash": {
@@ -274,6 +399,26 @@
         -0.005818
       ]
     },
+    "gemini-3.6-flash_vs_gemini-4-hydrogen@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.394248,
+        0.060955
+      ]
+    },
+    "gemini-3.6-flash_vs_gemini-4-hydrogen@medium": {
+      "n_total": 90,
+      "stopped_at": 77,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.1444,
+      "final_cs": [
+        -0.464462,
+        -0.004043
+      ]
+    },
     "gemini-3.6-flash_vs_gemini-4-neon": {
       "n_total": 150,
       "stopped_at": 55,
@@ -284,6 +429,26 @@
         -0.000592
       ]
     },
+    "gemini-3.6-flash_vs_gemini-4-neon@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.389378,
+        0.046781
+      ]
+    },
+    "gemini-3.6-flash_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.402624,
+        0.029194
+      ]
+    },
     "gemini-3.6-flash_vs_gemini-helium": {
       "n_total": 150,
       "stopped_at": 52,
@@ -292,6 +457,26 @@
       "final_cs": [
         -0.669521,
         -0.002222
+      ]
+    },
+    "gemini-3.6-flash_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.40671,
+        0.040962
+      ]
+    },
+    "gemini-3.6-flash_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 66,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.2667,
+      "final_cs": [
+        -0.577985,
+        -0.011685
       ]
     },
     "gemini-3.7-flash_vs_gemini-3.8-flash": {
@@ -324,6 +509,26 @@
         -0.005027
       ]
     },
+    "gemini-3.7-flash_vs_gemini-4-hydrogen@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.373439,
+        0.051918
+      ]
+    },
+    "gemini-3.7-flash_vs_gemini-4-hydrogen@medium": {
+      "n_total": 90,
+      "stopped_at": 78,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.1333,
+      "final_cs": [
+        -0.44605,
+        -0.005356
+      ]
+    },
     "gemini-3.7-flash_vs_gemini-4-neon": {
       "n_total": 150,
       "stopped_at": 57,
@@ -334,6 +539,26 @@
         -0.011093
       ]
     },
+    "gemini-3.7-flash_vs_gemini-4-neon@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.38315,
+        0.052477
+      ]
+    },
+    "gemini-3.7-flash_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.389606,
+        0.0281
+      ]
+    },
     "gemini-3.7-flash_vs_gemini-helium": {
       "n_total": 150,
       "stopped_at": 52,
@@ -342,6 +567,26 @@
       "final_cs": [
         -0.682328,
         -0.005829
+      ]
+    },
+    "gemini-3.7-flash_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.39537,
+        0.041561
+      ]
+    },
+    "gemini-3.7-flash_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 77,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.1444,
+      "final_cs": [
+        -0.488216,
+        -0.003361
       ]
     },
     "gemini-3.8-flash_vs_gemini-4-carbon": {
@@ -364,6 +609,26 @@
         -0.001103
       ]
     },
+    "gemini-3.8-flash_vs_gemini-4-hydrogen@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.394167,
+        0.036777
+      ]
+    },
+    "gemini-3.8-flash_vs_gemini-4-hydrogen@medium": {
+      "n_total": 90,
+      "stopped_at": 77,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.1444,
+      "final_cs": [
+        -0.475118,
+        -0.004038
+      ]
+    },
     "gemini-3.8-flash_vs_gemini-4-neon": {
       "n_total": 150,
       "stopped_at": 73,
@@ -372,6 +637,26 @@
       "final_cs": [
         -0.520723,
         -0.009537
+      ]
+    },
+    "gemini-3.8-flash_vs_gemini-4-neon@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.406174,
+        0.039633
+      ]
+    },
+    "gemini-3.8-flash_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.408285,
+        0.01091
       ]
     },
     "gemini-3.8-flash_vs_gemini-helium": {
@@ -384,6 +669,26 @@
         -0.005957
       ]
     },
+    "gemini-3.8-flash_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.410369,
+        0.020691
+      ]
+    },
+    "gemini-3.8-flash_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 62,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.3111,
+      "final_cs": [
+        -0.57904,
+        -0.012177
+      ]
+    },
     "gemini-4-carbon_vs_gemini-4-hydrogen": {
       "n_total": 50,
       "stopped_at": 50,
@@ -392,6 +697,26 @@
       "final_cs": [
         -0.339895,
         0.32112
+      ]
+    },
+    "gemini-4-carbon_vs_gemini-4-hydrogen@high": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.29419,
+        0.367794
+      ]
+    },
+    "gemini-4-carbon_vs_gemini-4-hydrogen@medium": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.299974,
+        0.366978
       ]
     },
     "gemini-4-carbon_vs_gemini-4-neon": {
@@ -404,6 +729,26 @@
         0.21781
       ]
     },
+    "gemini-4-carbon_vs_gemini-4-neon@high": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.276954,
+        0.372572
+      ]
+    },
+    "gemini-4-carbon_vs_gemini-4-neon@medium": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.365337,
+        0.274492
+      ]
+    },
     "gemini-4-carbon_vs_gemini-helium": {
       "n_total": 50,
       "stopped_at": 50,
@@ -412,6 +757,46 @@
       "final_cs": [
         -0.395789,
         0.253031
+      ]
+    },
+    "gemini-4-carbon_vs_gemini-helium@high": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.328965,
+        0.334413
+      ]
+    },
+    "gemini-4-carbon_vs_gemini-helium@medium": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.382796,
+        0.279224
+      ]
+    },
+    "gemini-4-hydrogen_vs_gemini-4-hydrogen@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.150743,
+        0.248654
+      ]
+    },
+    "gemini-4-hydrogen_vs_gemini-4-hydrogen@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.176662,
+        0.196862
       ]
     },
     "gemini-4-hydrogen_vs_gemini-4-neon": {
@@ -424,6 +809,26 @@
         0.051703
       ]
     },
+    "gemini-4-hydrogen_vs_gemini-4-neon@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.156008,
+        0.244768
+      ]
+    },
+    "gemini-4-hydrogen_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.169117,
+        0.227044
+      ]
+    },
     "gemini-4-hydrogen_vs_gemini-helium": {
       "n_total": 426,
       "stopped_at": 380,
@@ -434,6 +839,176 @@
         -0.000615
       ]
     },
+    "gemini-4-hydrogen_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.161651,
+        0.227274
+      ]
+    },
+    "gemini-4-hydrogen_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.225556,
+        0.152935
+      ]
+    },
+    "gemini-4-hydrogen@high_vs_gemini-4-hydrogen@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.235186,
+        0.157475
+      ]
+    },
+    "gemini-4-hydrogen@high_vs_gemini-4-neon": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.342113,
+        0.05069
+      ]
+    },
+    "gemini-4-hydrogen@high_vs_gemini-4-neon@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.198156,
+        0.189005
+      ]
+    },
+    "gemini-4-hydrogen@high_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.21355,
+        0.173565
+      ]
+    },
+    "gemini-4-hydrogen@high_vs_gemini-helium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.295454,
+        0.113329
+      ]
+    },
+    "gemini-4-hydrogen@high_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.210812,
+        0.178524
+      ]
+    },
+    "gemini-4-hydrogen@high_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.290067,
+        0.119534
+      ]
+    },
+    "gemini-4-hydrogen@medium_vs_gemini-4-neon": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.297546,
+        0.083834
+      ]
+    },
+    "gemini-4-hydrogen@medium_vs_gemini-4-neon@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.158766,
+        0.227325
+      ]
+    },
+    "gemini-4-hydrogen@medium_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.174532,
+        0.212258
+      ]
+    },
+    "gemini-4-hydrogen@medium_vs_gemini-helium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.251383,
+        0.146969
+      ]
+    },
+    "gemini-4-hydrogen@medium_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.185045,
+        0.230468
+      ]
+    },
+    "gemini-4-hydrogen@medium_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.241,
+        0.148179
+      ]
+    },
+    "gemini-4-neon_vs_gemini-4-neon@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.054993,
+        0.337264
+      ]
+    },
+    "gemini-4-neon_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.062628,
+        0.314066
+      ]
+    },
     "gemini-4-neon_vs_gemini-helium": {
       "n_total": 150,
       "stopped_at": 150,
@@ -442,6 +1017,126 @@
       "final_cs": [
         -0.108679,
         0.13842
+      ]
+    },
+    "gemini-4-neon_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.06405,
+        0.323185
+      ]
+    },
+    "gemini-4-neon_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.122217,
+        0.243108
+      ]
+    },
+    "gemini-4-neon@high_vs_gemini-4-neon@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.202766,
+        0.171933
+      ]
+    },
+    "gemini-4-neon@high_vs_gemini-helium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.295286,
+        0.122313
+      ]
+    },
+    "gemini-4-neon@high_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.212177,
+        0.18904
+      ]
+    },
+    "gemini-4-neon@high_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.287871,
+        0.12649
+      ]
+    },
+    "gemini-4-neon@medium_vs_gemini-helium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.270489,
+        0.128348
+      ]
+    },
+    "gemini-4-neon@medium_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.192379,
+        0.200075
+      ]
+    },
+    "gemini-4-neon@medium_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.264783,
+        0.134236
+      ]
+    },
+    "gemini-helium_vs_gemini-helium@high": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.119088,
+        0.268925
+      ]
+    },
+    "gemini-helium_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.1843,
+        0.195893
+      ]
+    },
+    "gemini-helium@high_vs_gemini-helium@medium": {
+      "n_total": 90,
+      "stopped_at": 90,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.261574,
+        0.12333
       ]
     }
   },
@@ -460,62 +1155,425 @@
       "gemini-helium": 267
     }
   },
+  "thinking_scaling": {
+    "n_matched": 90,
+    "models": [
+      "gemini-4-hydrogen",
+      "gemini-4-neon",
+      "gemini-helium"
+    ],
+    "rows": [
+      {
+        "base_model": "gemini-4-hydrogen",
+        "model": "gemini-4-hydrogen",
+        "thinking_level": "low",
+        "level_rank": 1,
+        "n_matched": 90,
+        "n_valid": 68,
+        "kill_rate": 0.710105,
+        "ci_low": 0.606352,
+        "ci_high": 0.804587,
+        "line_coverage": 0.742852,
+        "validity_rate": 0.755556,
+        "valid_kill_rate": 0.939845,
+        "valid_line_coverage": 0.983187,
+        "valid_coverage_mutation_gap": 0.043342,
+        "avg_thoughts_tokens": 1196.7,
+        "avg_candidates_tokens": 1273.3,
+        "cost_per_100_tasks_usd": 1.6255
+      },
+      {
+        "base_model": "gemini-4-hydrogen",
+        "model": "gemini-4-hydrogen@medium",
+        "thinking_level": "medium",
+        "level_rank": 2,
+        "n_matched": 90,
+        "n_valid": 67,
+        "kill_rate": 0.700005,
+        "ci_low": 0.607001,
+        "ci_high": 0.801909,
+        "line_coverage": 0.728281,
+        "validity_rate": 0.744444,
+        "valid_kill_rate": 0.940305,
+        "valid_line_coverage": 0.978288,
+        "valid_coverage_mutation_gap": 0.037983,
+        "avg_thoughts_tokens": 3117.5,
+        "avg_candidates_tokens": 2002.4,
+        "cost_per_100_tasks_usd": 2.4976
+      },
+      {
+        "base_model": "gemini-4-hydrogen",
+        "model": "gemini-4-hydrogen@high",
+        "thinking_level": "high",
+        "level_rank": 3,
+        "n_matched": 90,
+        "n_valid": 63,
+        "kill_rate": 0.661149,
+        "ci_low": 0.562968,
+        "ci_high": 0.757969,
+        "line_coverage": 0.684228,
+        "validity_rate": 0.7,
+        "valid_kill_rate": 0.944499,
+        "valid_line_coverage": 0.977469,
+        "valid_coverage_mutation_gap": 0.03297,
+        "avg_thoughts_tokens": 4714.5,
+        "avg_candidates_tokens": 2653.8,
+        "cost_per_100_tasks_usd": 3.3408
+      },
+      {
+        "base_model": "gemini-4-neon",
+        "model": "gemini-4-neon",
+        "thinking_level": "low",
+        "level_rank": 1,
+        "n_matched": 90,
+        "n_valid": 77,
+        "kill_rate": 0.806861,
+        "ci_low": 0.75464,
+        "ci_high": 0.864274,
+        "line_coverage": 0.837308,
+        "validity_rate": 0.855556,
+        "valid_kill_rate": 0.943084,
+        "valid_line_coverage": 0.978672,
+        "valid_coverage_mutation_gap": 0.035588,
+        "avg_thoughts_tokens": 1770.7,
+        "avg_candidates_tokens": 2110.9,
+        "cost_per_100_tasks_usd": 4.0619
+      },
+      {
+        "base_model": "gemini-4-neon",
+        "model": "gemini-4-neon@medium",
+        "thinking_level": "medium",
+        "level_rank": 2,
+        "n_matched": 90,
+        "n_valid": 69,
+        "kill_rate": 0.681142,
+        "ci_low": 0.589941,
+        "ci_high": 0.785108,
+        "line_coverage": 0.728873,
+        "validity_rate": 0.766667,
+        "valid_kill_rate": 0.888446,
+        "valid_line_coverage": 0.950703,
+        "valid_coverage_mutation_gap": 0.062258,
+        "avg_thoughts_tokens": 4395.9,
+        "avg_candidates_tokens": 2120.3,
+        "cost_per_100_tasks_usd": 6.0425
+      },
+      {
+        "base_model": "gemini-4-neon",
+        "model": "gemini-4-neon@high",
+        "thinking_level": "high",
+        "level_rank": 3,
+        "n_matched": 90,
+        "n_valid": 64,
+        "kill_rate": 0.665725,
+        "ci_low": 0.560828,
+        "ci_high": 0.770261,
+        "line_coverage": 0.687157,
+        "validity_rate": 0.711111,
+        "valid_kill_rate": 0.936176,
+        "valid_line_coverage": 0.966314,
+        "valid_coverage_mutation_gap": 0.030139,
+        "avg_thoughts_tokens": 8390.3,
+        "avg_candidates_tokens": 3147.9,
+        "cost_per_100_tasks_usd": 9.8089
+      },
+      {
+        "base_model": "gemini-helium",
+        "model": "gemini-helium",
+        "thinking_level": "low",
+        "level_rank": 1,
+        "n_matched": 90,
+        "n_valid": 72,
+        "kill_rate": 0.752212,
+        "ci_low": 0.671021,
+        "ci_high": 0.837528,
+        "line_coverage": 0.787878,
+        "validity_rate": 0.8,
+        "valid_kill_rate": 0.940265,
+        "valid_line_coverage": 0.984847,
+        "valid_coverage_mutation_gap": 0.044582,
+        "avg_thoughts_tokens": 782.2,
+        "avg_candidates_tokens": 1389.4,
+        "cost_per_100_tasks_usd": 1.5349
+      },
+      {
+        "base_model": "gemini-helium",
+        "model": "gemini-helium@medium",
+        "thinking_level": "medium",
+        "level_rank": 2,
+        "n_matched": 90,
+        "n_valid": 70,
+        "kill_rate": 0.746416,
+        "ci_low": 0.676549,
+        "ci_high": 0.820714,
+        "line_coverage": 0.767881,
+        "validity_rate": 0.777778,
+        "valid_kill_rate": 0.959677,
+        "valid_line_coverage": 0.987276,
+        "valid_coverage_mutation_gap": 0.027599,
+        "avg_thoughts_tokens": 1875.9,
+        "avg_candidates_tokens": 2431.2,
+        "cost_per_100_tasks_usd": 2.1928
+      },
+      {
+        "base_model": "gemini-helium",
+        "model": "gemini-helium@high",
+        "thinking_level": "high",
+        "level_rank": 3,
+        "n_matched": 90,
+        "n_valid": 64,
+        "kill_rate": 0.677293,
+        "ci_low": 0.578479,
+        "ci_high": 0.782086,
+        "line_coverage": 0.695146,
+        "validity_rate": 0.711111,
+        "valid_kill_rate": 0.952444,
+        "valid_line_coverage": 0.977549,
+        "valid_coverage_mutation_gap": 0.025106,
+        "avg_thoughts_tokens": 5395.5,
+        "avg_candidates_tokens": 3349.8,
+        "cost_per_100_tasks_usd": 3.8571
+      }
+    ]
+  },
+  "exhaustive_study": {
+    "functions_evaluated": 269,
+    "total_mutant_executions": 110216,
+    "total_fom_executions": 38530,
+    "total_som_executions": 71686,
+    "unique_foms_total": 6343,
+    "unique_foms_killed": 5856,
+    "minimal_dominators_total": 312,
+    "dominator_ratio": 0.0533,
+    "equivalent_mutant_upper_bound": 0.0768,
+    "som_overall_kill_rate": 0.973,
+    "som_both_parents_killed_pairs": 61177,
+    "som_masked_pairs": 0,
+    "som_fault_masking_rate": 0.0,
+    "sampled_vs_exhaustive_spearman_rho": 0.992857,
+    "sampled_vs_exhaustive_pearson_r": 0.999819,
+    "sampled_vs_exhaustive_mae": 0.000551,
+    "operator_equivalent_bounds": {
+      "AOR": {
+        "total_foms": 457,
+        "unkilled_foms": 28,
+        "equiv_upper_bound": 0.0613
+      },
+      "CRP": {
+        "total_foms": 1273,
+        "unkilled_foms": 204,
+        "equiv_upper_bound": 0.1603
+      },
+      "LCR": {
+        "total_foms": 437,
+        "unkilled_foms": 37,
+        "equiv_upper_bound": 0.0847
+      },
+      "NEG": {
+        "total_foms": 925,
+        "unkilled_foms": 22,
+        "equiv_upper_bound": 0.0238
+      },
+      "OBO": {
+        "total_foms": 25,
+        "unkilled_foms": 0,
+        "equiv_upper_bound": 0.0
+      },
+      "ROR": {
+        "total_foms": 458,
+        "unkilled_foms": 49,
+        "equiv_upper_bound": 0.107
+      },
+      "RVR": {
+        "total_foms": 567,
+        "unkilled_foms": 40,
+        "equiv_upper_bound": 0.0705
+      },
+      "SDL": {
+        "total_foms": 2201,
+        "unkilled_foms": 107,
+        "equiv_upper_bound": 0.0486
+      }
+    },
+    "per_model": [
+      {
+        "model": "gemini-helium@medium",
+        "n_valid_suites": 70,
+        "sampled_valid_kill_rate": 0.959677,
+        "exhaustive_fom_kill_rate": 0.959046,
+        "second_order_kill_rate": 0.988929,
+        "delta_exhaustive_minus_sampled": -0.000631
+      },
+      {
+        "model": "gemini-4-carbon",
+        "n_valid_suites": 37,
+        "sampled_valid_kill_rate": 0.954782,
+        "exhaustive_fom_kill_rate": 0.954782,
+        "second_order_kill_rate": 0.985135,
+        "delta_exhaustive_minus_sampled": 0.0
+      },
+      {
+        "model": "gemini-helium@high",
+        "n_valid_suites": 64,
+        "sampled_valid_kill_rate": 0.952444,
+        "exhaustive_fom_kill_rate": 0.952698,
+        "second_order_kill_rate": 0.982422,
+        "delta_exhaustive_minus_sampled": 0.000254
+      },
+      {
+        "model": "gemini-4-hydrogen@high",
+        "n_valid_suites": 63,
+        "sampled_valid_kill_rate": 0.944499,
+        "exhaustive_fom_kill_rate": 0.943657,
+        "second_order_kill_rate": 0.972619,
+        "delta_exhaustive_minus_sampled": -0.000842
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "n_valid_suites": 152,
+        "sampled_valid_kill_rate": 0.940835,
+        "exhaustive_fom_kill_rate": 0.941723,
+        "second_order_kill_rate": 0.991941,
+        "delta_exhaustive_minus_sampled": 0.000888
+      },
+      {
+        "model": "gemini-4-hydrogen@medium",
+        "n_valid_suites": 67,
+        "sampled_valid_kill_rate": 0.940305,
+        "exhaustive_fom_kill_rate": 0.94001,
+        "second_order_kill_rate": 0.980224,
+        "delta_exhaustive_minus_sampled": -0.000295
+      },
+      {
+        "model": "gemini-helium",
+        "n_valid_suites": 230,
+        "sampled_valid_kill_rate": 0.939178,
+        "exhaustive_fom_kill_rate": 0.938617,
+        "second_order_kill_rate": 0.98913,
+        "delta_exhaustive_minus_sampled": -0.000561
+      },
+      {
+        "model": "gemini-4-neon",
+        "n_valid_suites": 122,
+        "sampled_valid_kill_rate": 0.93687,
+        "exhaustive_fom_kill_rate": 0.937273,
+        "second_order_kill_rate": 0.984631,
+        "delta_exhaustive_minus_sampled": 0.000403
+      },
+      {
+        "model": "gemini-3.7-flash",
+        "n_valid_suites": 79,
+        "sampled_valid_kill_rate": 0.937102,
+        "exhaustive_fom_kill_rate": 0.936941,
+        "second_order_kill_rate": 0.987342,
+        "delta_exhaustive_minus_sampled": -0.000161
+      },
+      {
+        "model": "gemini-4-neon@high",
+        "n_valid_suites": 64,
+        "sampled_valid_kill_rate": 0.936176,
+        "exhaustive_fom_kill_rate": 0.93621,
+        "second_order_kill_rate": 0.966797,
+        "delta_exhaustive_minus_sampled": 3.4e-05
+      },
+      {
+        "model": "gemini-4-hydrogen",
+        "n_valid_suites": 212,
+        "sampled_valid_kill_rate": 0.933446,
+        "exhaustive_fom_kill_rate": 0.933735,
+        "second_order_kill_rate": 0.986557,
+        "delta_exhaustive_minus_sampled": 0.000289
+      },
+      {
+        "model": "gemini-4-neon@medium",
+        "n_valid_suites": 69,
+        "sampled_valid_kill_rate": 0.888446,
+        "exhaustive_fom_kill_rate": 0.888868,
+        "second_order_kill_rate": 0.94508,
+        "delta_exhaustive_minus_sampled": 0.000422
+      },
+      {
+        "model": "gemini-3.6-flash",
+        "n_valid_suites": 80,
+        "sampled_valid_kill_rate": 0.888957,
+        "exhaustive_fom_kill_rate": 0.888522,
+        "second_order_kill_rate": 0.97403,
+        "delta_exhaustive_minus_sampled": -0.000435
+      },
+      {
+        "model": "gemini-3.5-flash-lite",
+        "n_valid_suites": 71,
+        "sampled_valid_kill_rate": 0.860019,
+        "exhaustive_fom_kill_rate": 0.860408,
+        "second_order_kill_rate": 0.960915,
+        "delta_exhaustive_minus_sampled": 0.000389
+      },
+      {
+        "model": "gemini-3.1-flash-lite",
+        "n_valid_suites": 419,
+        "sampled_valid_kill_rate": 0.846674,
+        "exhaustive_fom_kill_rate": 0.849335,
+        "second_order_kill_rate": 0.945856,
+        "delta_exhaustive_minus_sampled": 0.002661
+      }
+    ]
+  },
   "runtime_stats": {
-    "total_executions": 3206,
-    "valid_executions": 1817,
-    "p50_execution_ms": 16593,
-    "p95_execution_ms": 54113,
-    "total_mutants_graded": 36973,
+    "total_executions": 3746,
+    "valid_executions": 2214,
+    "p50_execution_ms": 17722,
+    "p95_execution_ms": 54690,
+    "total_mutants_graded": 44763,
     "operator_kill_rates": {
-      "AOR": 0.9042,
-      "CRP": 0.7826,
-      "LCR": 0.8705,
-      "NEG": 0.9627,
-      "OBO": 1.0,
-      "ROR": 0.8146,
-      "RVR": 0.9326,
-      "SDL": 0.9114
+      "AOR": 0.9035,
+      "CRP": 0.8,
+      "LCR": 0.8885,
+      "NEG": 0.9611,
+      "OBO": 0.9865,
+      "ROR": 0.8199,
+      "RVR": 0.937,
+      "SDL": 0.9152
     },
     "operator_details": {
       "AOR": {
-        "killed": 2464,
-        "total": 2725,
-        "kill_rate": 0.9042
+        "killed": 2920,
+        "total": 3232,
+        "kill_rate": 0.9035
       },
       "CRP": {
-        "killed": 5395,
-        "total": 6894,
-        "kill_rate": 0.7826
+        "killed": 6769,
+        "total": 8461,
+        "kill_rate": 0.8
       },
       "LCR": {
-        "killed": 2339,
-        "total": 2687,
-        "kill_rate": 0.8705
+        "killed": 2989,
+        "total": 3364,
+        "kill_rate": 0.8885
       },
       "NEG": {
-        "killed": 5527,
-        "total": 5741,
-        "kill_rate": 0.9627
+        "killed": 6576,
+        "total": 6842,
+        "kill_rate": 0.9611
       },
       "OBO": {
-        "killed": 200,
-        "total": 200,
-        "kill_rate": 1.0
+        "killed": 219,
+        "total": 222,
+        "kill_rate": 0.9865
       },
       "ROR": {
-        "killed": 2271,
-        "total": 2788,
-        "kill_rate": 0.8146
+        "killed": 2717,
+        "total": 3314,
+        "kill_rate": 0.8199
       },
       "RVR": {
-        "killed": 3073,
-        "total": 3295,
-        "kill_rate": 0.9326
+        "killed": 3672,
+        "total": 3919,
+        "kill_rate": 0.937
       },
       "SDL": {
-        "killed": 11523,
-        "total": 12643,
-        "kill_rate": 0.9114
+        "killed": 14103,
+        "total": 15409,
+        "kill_rate": 0.9152
       }
     }
   }
