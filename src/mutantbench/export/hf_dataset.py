@@ -118,7 +118,7 @@ configs:
         path: data/variants/train-00000-of-00001.parquet
 ---
 
-# MutantBench Dataset (`v1.1.0`)
+# MutantBench Dataset (`v1.2.0`)
 
 **MutantBench** is a contamination-controlled benchmark for grading LLM-written Python
 unit tests by function-scoped **`libcst` mutation kill rate** inside hardened
@@ -152,7 +152,7 @@ variants = load_dataset("{repo_id}", "variants", split="train")
 print(variants[0]["variant_id"], variants[0]["split"])
 ```
 
-## Leaderboard Summary (`v1.1.0`, Batch API)
+## Leaderboard Summary (`v1.2.0`, Batch API)
 
 {table_md}
 
@@ -160,9 +160,9 @@ print(variants[0]["variant_id"], variants[0]["split"])
 evaluated suites (scoring invalid/flaky suites as `0.0%`). `gemini-4-carbon` was
 evaluated on a package-stratified `n=50` Split P spot-check subset; `gemini-4-neon`,
 `gemini-3.7-flash`, `gemini-3.6-flash`, and `gemini-3.5-flash-lite` on a
-package-stratified `n=150` Split P subset; and `gemini-4-hydrogen`, `gemini-3.8-flash`,
-and `gemini-3.1-flash-lite` (`k=3`) across all `426` (`P + C + O`) variants. All 95%
-CIs use package-clustered bootstrap resampling (2,000 replicates).*
+package-stratified `n=150` Split P subset; and `gemini-helium`, `gemini-4-hydrogen`,
+`gemini-3.8-flash`, and `gemini-3.1-flash-lite` (`k=3`) across all `426` (`P + C + O`)
+variants. All 95% CIs use package-clustered bootstrap resampling (2,000 replicates).*
 
 ## Schema
 

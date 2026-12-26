@@ -54,6 +54,7 @@ class RateWindow(BaseModel):
 class ModelPricingSpec(BaseModel):
     family: str
     dominated_fallback_only: bool = False
+    cached_input_multiplier: float | None = None
     batch_submit_deadline_utc: datetime | None = None
     batch_cancel_deadline_utc: datetime | None = None
     live_cutoff_utc: datetime | None = None

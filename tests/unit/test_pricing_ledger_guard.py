@@ -85,6 +85,30 @@ def test_thinking_tokens_billed_at_output_rate_and_38_repricing() -> None:
     assert cost_jan == pytest.approx(16.50)  # $1.50 in + 2M * $7.50 out
     assert cost_jan_batch == pytest.approx(4.50)  # $0.75 in + $3.75 out (2x Dec batch $2.25)
 
+    # gemini-helium: $1.50/$7.50 live ($0.075 cached = 95% discount), $0.75/$3.75 Batch ($0.0375)
+    he_live = compute_cost_usd(
+        pricing,
+        "gemini-helium",
+        "live",
+        prompt_tokens=2_000_000,
+        cached_tokens=1_000_000,
+        candidates_tokens=500_000,
+        thoughts_tokens=500_000,
+        at_utc=dec,
+    )
+    he_batch = compute_cost_usd(
+        pricing,
+        "gemini-helium",
+        "batch",
+        prompt_tokens=2_000_000,
+        cached_tokens=1_000_000,
+        candidates_tokens=500_000,
+        thoughts_tokens=500_000,
+        at_utc=dec,
+    )
+    assert he_live == pytest.approx(1.50 + 0.075 + 7.50)
+    assert he_batch == pytest.approx(0.75 + 0.0375 + 3.75)
+
 
 def test_models_config_locks_post_cutoff_and_fallback_chain() -> None:
     models = load_models_config()
@@ -192,7 +216,8 @@ def test_guard_enforces_r1_r2_r3_r4_r5_and_lock_sentinel(tmp_path: Path) -> None
         allow_dominated_fallback=True,
     )
 
-    # R5: Carbon requires >= $3.00 headroom and total cap <= $30.00
+    # R5: Carbon requires >= $3.00 headroom and total cap <= mutantbench_cap_usd
+    near_cap_spend = budgets.gemini.mutantbench_cap_usd - 2.50
     ledger.record_completed(
         call_id="c-big",
         run_id="r1",
@@ -204,8 +229,8 @@ def test_guard_enforces_r1_r2_r3_r4_r5_and_lock_sentinel(tmp_path: Path) -> None
         cached_tokens=200_000,
         candidates_tokens=1_000_000,
         thoughts_tokens=500_000,
-        cost_usd=27.50,
-        uncached_cost_usd=28.00,
+        cost_usd=near_cap_spend,
+        uncached_cost_usd=near_cap_spend + 0.50,
     )
     with pytest.raises(BudgetGuardError) as exc:
         guard.validate_request(

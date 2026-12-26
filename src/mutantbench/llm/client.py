@@ -22,7 +22,7 @@ VALID_THINKING_LEVELS_WITH_MINIMAL = frozenset({"minimal", "low", "medium", "hig
 
 
 def is_gemini_3_or_4(model: str) -> bool:
-    return model.startswith(("gemini-3", "gemini-4"))
+    return model.startswith(("gemini-3", "gemini-4", "gemini-helium"))
 
 
 def validate_model_generation_params(

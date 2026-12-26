@@ -53,11 +53,17 @@ def resolve_effective_rates(
     at_utc: datetime | None = None,
 ) -> EffectiveRates:
     """Return effective input, output, and cached-input rates per 1M tokens."""
+    spec = resolve_model_spec(pricing_cfg, model)
     window = resolve_model_window(pricing_cfg, model, at_utc=at_utc)
     multiplier = pricing_cfg.batch_discount if mode == "batch" else 1.0
     in_rate = window.input_per_million * multiplier
     out_rate = window.output_per_million * multiplier
-    cached_rate = in_rate * pricing_cfg.cached_input_multiplier
+    cache_mult = (
+        spec.cached_input_multiplier
+        if spec.cached_input_multiplier is not None
+        else pricing_cfg.cached_input_multiplier
+    )
+    cached_rate = in_rate * cache_mult
     return EffectiveRates(
         model=model,
         mode=mode,

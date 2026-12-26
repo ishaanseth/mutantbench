@@ -1,8 +1,8 @@
 gemini:
   pool_total_usd: 70.0
-  mutantbench_cap_usd: 30.0
+  mutantbench_cap_usd: 36.0
   pit_alpha_cap_usd: 30.0
-  reserve_usd: 10.0
+  reserve_usd: 4.0
   dev_live_cap_usd: 3.0
   pilot_max_tasks_per_model: 20
   pilot_output_safety_factor: 1.2

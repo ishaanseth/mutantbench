@@ -79,6 +79,7 @@ def test_parameter_hygiene_blocks_forbidden_params_on_gemini_3_and_4() -> None:
         "gemini-4-hydrogen",
         "gemini-4-neon",
         "gemini-4-carbon",
+        "gemini-helium",
     ):
         with pytest.raises(ValueError, match="thinking_budget"):
             validate_model_generation_params(model, thinking_budget=512)
@@ -104,6 +105,7 @@ def test_parameter_hygiene_blocks_forbidden_params_on_gemini_3_and_4() -> None:
         "gemini-4-hydrogen",
         "gemini-4-neon",
         "gemini-4-carbon",
+        "gemini-helium",
     ):
         with pytest.raises(ValueError, match="minimal"):
             validate_model_generation_params(no_minimal, thinking_level="minimal")
@@ -227,11 +229,15 @@ def test_batch_jsonl_sorts_by_package_and_emits_clean_gen_config(tmp_path: Path)
         is True
     )
 
-    # Gemini 4 record must never emit thinkingBudget
+    # Gemini 4 / Helium records must never emit thinkingBudget
     rec_g4 = build_batch_record(
         prompts[0], model="gemini-4-hydrogen", max_output_tokens=4096, thinking_level="low"
     )
     assert rec_g4["request"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "LOW"}
+    rec_he = build_batch_record(
+        prompts[0], model="gemini-helium", max_output_tokens=4096, thinking_level="low"
+    )
+    assert rec_he["request"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "LOW"}
 
 
 def test_extract_python_code_handles_unclosed_fence_and_truncated_tail() -> None:
