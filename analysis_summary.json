@@ -1,6 +1,6 @@
 {
   "corpus": {
-    "models_count": 8,
+    "models_count": 9,
     "packages_total": 22,
     "packages_split_p": 15,
     "packages_split_c": 7,
@@ -35,9 +35,9 @@
       "kill_rate": 0.493541
     },
     {
-      "model": "gemini-4-hydrogen",
-      "cost_usd": 1.6255,
-      "kill_rate": 0.670321
+      "model": "gemini-helium",
+      "cost_usd": 1.5349,
+      "kill_rate": 0.732694
     },
     {
       "model": "gemini-4-neon",
@@ -70,6 +70,15 @@
       "ci_high": 0.00856,
       "c_drop": 0.078737,
       "p_drop": 0.208521,
+      "n_c": 70,
+      "n_p": 75
+    },
+    "gemini-helium": {
+      "did_estimate": -0.123085,
+      "ci_low": -0.249595,
+      "ci_high": -0.010354,
+      "c_drop": 0.067293,
+      "p_drop": 0.190379,
       "n_c": 70,
       "n_p": 75
     }
@@ -145,6 +154,16 @@
         -0.01067
       ]
     },
+    "gemini-3.1-flash-lite_vs_gemini-helium": {
+      "n_total": 426,
+      "stopped_at": 68,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.8404,
+      "final_cs": [
+        -0.495507,
+        -5e-05
+      ]
+    },
     "gemini-3.5-flash-lite_vs_gemini-3.6-flash": {
       "n_total": 150,
       "stopped_at": 150,
@@ -205,6 +224,16 @@
         -0.005841
       ]
     },
+    "gemini-3.5-flash-lite_vs_gemini-helium": {
+      "n_total": 150,
+      "stopped_at": 51,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.66,
+      "final_cs": [
+        -0.686898,
+        -0.000377
+      ]
+    },
     "gemini-3.6-flash_vs_gemini-3.7-flash": {
       "n_total": 150,
       "stopped_at": 150,
@@ -255,6 +284,16 @@
         -0.000592
       ]
     },
+    "gemini-3.6-flash_vs_gemini-helium": {
+      "n_total": 150,
+      "stopped_at": 52,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.6533,
+      "final_cs": [
+        -0.669521,
+        -0.002222
+      ]
+    },
     "gemini-3.7-flash_vs_gemini-3.8-flash": {
       "n_total": 150,
       "stopped_at": 150,
@@ -295,6 +334,16 @@
         -0.011093
       ]
     },
+    "gemini-3.7-flash_vs_gemini-helium": {
+      "n_total": 150,
+      "stopped_at": 52,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.6533,
+      "final_cs": [
+        -0.682328,
+        -0.005829
+      ]
+    },
     "gemini-3.8-flash_vs_gemini-4-carbon": {
       "n_total": 50,
       "stopped_at": 50,
@@ -325,6 +374,16 @@
         -0.009537
       ]
     },
+    "gemini-3.8-flash_vs_gemini-helium": {
+      "n_total": 426,
+      "stopped_at": 87,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.7958,
+      "final_cs": [
+        -0.432733,
+        -0.005957
+      ]
+    },
     "gemini-4-carbon_vs_gemini-4-hydrogen": {
       "n_total": 50,
       "stopped_at": 50,
@@ -345,6 +404,16 @@
         0.21781
       ]
     },
+    "gemini-4-carbon_vs_gemini-helium": {
+      "n_total": 50,
+      "stopped_at": 50,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.395789,
+        0.253031
+      ]
+    },
     "gemini-4-hydrogen_vs_gemini-4-neon": {
       "n_total": 150,
       "stopped_at": 150,
@@ -354,78 +423,99 @@
         -0.202387,
         0.051703
       ]
+    },
+    "gemini-4-hydrogen_vs_gemini-helium": {
+      "n_total": 426,
+      "stopped_at": 380,
+      "winner": "B",
+      "api_calls_saved_fraction": 0.108,
+      "final_cs": [
+        -0.138334,
+        -0.000615
+      ]
+    },
+    "gemini-4-neon_vs_gemini-helium": {
+      "n_total": 150,
+      "stopped_at": 150,
+      "winner": "undecided",
+      "api_calls_saved_fraction": 0.0,
+      "final_cs": [
+        -0.108679,
+        0.13842
+      ]
     }
   },
   "router": {
     "epsilon": 0.02,
-    "router_mean_score": 0.690879,
-    "best_single_model": "gemini-4-hydrogen",
-    "best_single_model_score": 0.704237,
-    "router_total_cost_usd": 4.433479,
-    "best_single_total_cost_usd": 4.567729,
-    "cost_savings_fraction": 0.0294,
+    "router_mean_score": 0.769208,
+    "best_single_model": "gemini-helium",
+    "best_single_model_score": 0.768722,
+    "router_total_cost_usd": 4.325775,
+    "best_single_total_cost_usd": 4.313089,
+    "cost_savings_fraction": -0.0029,
     "model_selection_counts": {
-      "gemini-3.1-flash-lite": 2,
-      "gemini-3.8-flash": 12,
-      "gemini-4-hydrogen": 267
+      "gemini-3.1-flash-lite": 0,
+      "gemini-3.8-flash": 0,
+      "gemini-4-hydrogen": 14,
+      "gemini-helium": 267
     }
   },
   "runtime_stats": {
-    "total_executions": 2780,
-    "valid_executions": 1485,
-    "p50_execution_ms": 15291,
-    "p95_execution_ms": 52935,
-    "total_mutants_graded": 29956,
+    "total_executions": 3206,
+    "valid_executions": 1817,
+    "p50_execution_ms": 16593,
+    "p95_execution_ms": 54113,
+    "total_mutants_graded": 36973,
     "operator_kill_rates": {
-      "AOR": 0.8877,
-      "CRP": 0.7651,
-      "LCR": 0.8579,
-      "NEG": 0.9568,
+      "AOR": 0.9042,
+      "CRP": 0.7826,
+      "LCR": 0.8705,
+      "NEG": 0.9627,
       "OBO": 1.0,
-      "ROR": 0.7954,
-      "RVR": 0.9357,
-      "SDL": 0.9007
+      "ROR": 0.8146,
+      "RVR": 0.9326,
+      "SDL": 0.9114
     },
     "operator_details": {
       "AOR": {
-        "killed": 1960,
-        "total": 2208,
-        "kill_rate": 0.8877
+        "killed": 2464,
+        "total": 2725,
+        "kill_rate": 0.9042
       },
       "CRP": {
-        "killed": 4205,
-        "total": 5496,
-        "kill_rate": 0.7651
+        "killed": 5395,
+        "total": 6894,
+        "kill_rate": 0.7826
       },
       "LCR": {
-        "killed": 1889,
-        "total": 2202,
-        "kill_rate": 0.8579
+        "killed": 2339,
+        "total": 2687,
+        "kill_rate": 0.8705
       },
       "NEG": {
-        "killed": 4455,
-        "total": 4656,
-        "kill_rate": 0.9568
+        "killed": 5527,
+        "total": 5741,
+        "kill_rate": 0.9627
       },
       "OBO": {
-        "killed": 165,
-        "total": 165,
+        "killed": 200,
+        "total": 200,
         "kill_rate": 1.0
       },
       "ROR": {
-        "killed": 1780,
-        "total": 2238,
-        "kill_rate": 0.7954
+        "killed": 2271,
+        "total": 2788,
+        "kill_rate": 0.8146
       },
       "RVR": {
-        "killed": 2461,
-        "total": 2630,
-        "kill_rate": 0.9357
+        "killed": 3073,
+        "total": 3295,
+        "kill_rate": 0.9326
       },
       "SDL": {
-        "killed": 9332,
-        "total": 10361,
-        "kill_rate": 0.9007
+        "killed": 11523,
+        "total": 12643,
+        "kill_rate": 0.9114
       }
     }
   }

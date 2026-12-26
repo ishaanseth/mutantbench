@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MutantBench v1.1.0 — Contamination-Controlled Mutation Testing Benchmark</title>
+  <title>MutantBench v1.2.0 — Contamination-Controlled Mutation Testing Benchmark</title>
   <meta name="description" content="Contamination-controlled ML benchmark grading LLM-written Python unit tests by function-scoped libcst mutation kill rate across post-cutoff PyPI packages." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,7 +30,7 @@
     <header class="masthead">
       <a class="masthead-brand" href="#top" id="top">
         <span class="masthead-title">MutantBench</span>
-        <span class="masthead-version">v1.1.0</span>
+        <span class="masthead-version">v1.2.0</span>
       </a>
       <nav class="masthead-nav" aria-label="Primary navigation">
         <a href="#leaderboard-section">Leaderboard</a>
@@ -64,11 +64,11 @@
         </div>
 
         <aside class="study-ledger-wrap" aria-label="Benchmark study ledger">
-          <p class="study-ledger-heading">Study Ledger &middot; v1.1.0</p>
+          <p class="study-ledger-heading">Study Ledger &middot; v1.2.0</p>
           <dl class="study-ledger" id="study-ledger">
             <div class="study-ledger-row">
               <dt>Models</dt>
-              <dd data-ledger="models">8 (Gemini 3.1&ndash;4)</dd>
+              <dd data-ledger="models">9 (Gemini 3.1&ndash;4 + Helium)</dd>
             </div>
             <div class="study-ledger-row">
               <dt>Packages</dt>
@@ -80,11 +80,11 @@
             </div>
             <div class="study-ledger-row">
               <dt>Suites Graded</dt>
-              <dd data-ledger="suites">2,780</dd>
+              <dd data-ledger="suites">3,206</dd>
             </div>
             <div class="study-ledger-row">
               <dt>Mutants Executed</dt>
-              <dd data-ledger="mutants">29,956</dd>
+              <dd data-ledger="mutants">36,973</dd>
             </div>
             <div class="study-ledger-row">
               <dt>Post-Cutoff Boundary</dt>
@@ -101,15 +101,15 @@
             <p class="section-label">Table 1 &middot; Primary Results</p>
             <h2 id="leaderboard-heading">Cost&ndash;Quality Leaderboard</h2>
             <p class="section-lead" id="table-mode-caption">
-              Unconditional means across all 2,780 graded suites; invalid or flaky suites are scored as 0.0%. Switch to valid-suite conditioning to inspect the coverage&ndash;mutation gap directly.
+              Unconditional means across all 3,206 graded suites; invalid or flaky suites are scored as 0.0%. Switch to valid-suite conditioning to inspect the coverage&ndash;mutation gap directly.
             </p>
           </div>
           <div class="view-toggle" role="group" aria-label="Leaderboard metric view">
             <button type="button" id="toggle-unconditional" data-view="unconditional" aria-pressed="true">
-              Unconditional (All 2,780)
+              Unconditional (All 3,206)
             </button>
             <button type="button" id="toggle-valid" data-view="valid" aria-pressed="false">
-              Valid Suites (1,485 / 2,780)
+              Valid Suites (1,817 / 3,206)
             </button>
           </div>
         </div>
@@ -177,7 +177,7 @@
             </thead>
             <tbody id="leaderboard-tbody">
               <tr>
-                <td colspan="7" class="mono">Loading verified v1.1.0 benchmark data&hellip;</td>
+                <td colspan="7" class="mono">Loading verified v1.2.0 benchmark data&hellip;</td>
               </tr>
             </tbody>
           </table>
@@ -185,10 +185,10 @@
 
         <ol class="table-footnotes">
           <li>
-            <strong>Panel scope &amp; thinking configuration:</strong> All runs used the Gemini Batch API with low thinking effort, except gemini-3.5-flash-lite (superscript 2), which ran with minimal thinking effort to cap thinking-token spend. Gemini-4-carbon (superscript 1) was evaluated on a package-stratified 50-variant Split P spot-check subset; gemini-4-neon, gemini-3.7-flash, gemini-3.6-flash, and gemini-3.5-flash-lite on the matched 150-variant Split P subset; gemini-4-hydrogen and gemini-3.8-flash across all 426 variants (Splits P, C, and O); and gemini-3.1-flash-lite (superscript 3) with three independent samples per variant across all 426 variants (1,278 suites).
+            <strong>Panel scope &amp; thinking configuration:</strong> All runs used the Gemini Batch API with low thinking effort (overriding gemini-helium&rsquo;s high default), except gemini-3.5-flash-lite (superscript 2), which ran with minimal thinking effort to cap thinking-token spend. Gemini-4-carbon (superscript 1) was evaluated on a package-stratified 50-variant Split P spot-check subset; gemini-4-neon, gemini-3.7-flash, gemini-3.6-flash, and gemini-3.5-flash-lite on the matched 150-variant Split P subset; gemini-helium, gemini-4-hydrogen, and gemini-3.8-flash across all 426 variants (Splits P, C, and O); and gemini-3.1-flash-lite (superscript 3) with three independent samples per variant across all 426 variants (1,278 suites).
           </li>
           <li>
-            <strong>Unconditional vs. valid-suite conditioning:</strong> In unconditional mode, suites failing syntax parsing, import resolution, or the three-run unmutated flakiness gate receive 0.0% kill rate and 0.0% line coverage. Conditional on passing the validity gate (1,485 of 2,780 suites), the Coverage&ndash;Mutation Gap column reports line coverage minus mutation kill rate in percentage points.
+            <strong>Unconditional vs. valid-suite conditioning:</strong> In unconditional mode, suites failing syntax parsing, import resolution, or the three-run unmutated flakiness gate receive 0.0% kill rate and 0.0% line coverage. Conditional on passing the validity gate (1,817 of 3,206 suites), the Coverage&ndash;Mutation Gap column reports line coverage minus mutation kill rate in percentage points.
           </li>
           <li>
             <strong>Statistical uncertainty &amp; Pareto frontier:</strong> All 95% confidence intervals use 2,000-replicate package-clustered bootstrap resampling so functions within the same repository do not inflate precision. Square Pareto markers denote models not cost-quality dominated on unconditional kill rate and Batch API cost per 100 tasks.
@@ -203,7 +203,7 @@
             <p class="section-label">Empirical Analysis</p>
             <h2 id="figures-heading">Scaling, Coverage Gaps, and Fault Survival</h2>
             <p class="section-lead">
-              All figures render directly from the exported v1.1.0 benchmark artifacts with interactive keyboard and pointer inspection.
+              All figures render directly from the exported v1.2.0 benchmark artifacts with interactive keyboard and pointer inspection.
             </p>
           </div>
         </div>
@@ -212,14 +212,14 @@
         <figure class="figure-block figure-first" id="figure-1">
           <div class="figure-header">
             <p class="figure-number">Figure 1</p>
-            <h3 class="figure-title">Cost&ndash;Quality Pareto Frontier Across Eight Gemini Models</h3>
+            <h3 class="figure-title">Cost&ndash;Quality Pareto Frontier Across Nine Gemini Models</h3>
             <p class="figure-subtitle">
               Unconditional mutation kill rate with 95% package-clustered confidence intervals versus Batch API cost per 100 tasks (logarithmic horizontal axis).
             </p>
           </div>
           <div class="figure-stage" id="fig1-container"></div>
           <figcaption class="figure-caption">
-            <strong>Reading Figure 1.</strong> Filled slate-navy points linked by the dashed polyline trace the six-model Pareto frontier from gemini-3.1-flash-lite ($0.25 per 100 tasks, 38.0% kill rate) to gemini-4-neon ($4.06, 76.2%). Hollow points mark cost-quality dominated models (gemini-3.8-flash on the full 426-variant panel and gemini-4-carbon on the 50-variant spot subset). Across the matched 150-task post-cutoff split, Gemini 4 introduces a +19.0 percentage-point step change over Gemini 3.8 Flash.
+            <strong>Reading Figure 1.</strong> Filled slate-navy points linked by the dashed polyline trace the six-model Pareto frontier from gemini-3.1-flash-lite ($0.25 per 100 tasks, 38.0% kill rate) through gemini-helium ($1.53, 73.3%) to gemini-4-neon ($4.06, 76.2%). Hollow points mark cost-quality dominated models (gemini-3.8-flash, gemini-4-hydrogen, and the 50-variant gemini-4-carbon spot subset). At identical list pricing, gemini-helium beats gemini-4-hydrogen by +6.2 percentage points while costing 5.6% less.
           </figcaption>
         </figure>
 
@@ -234,16 +234,16 @@
           </div>
           <div class="figure-grid-two">
             <div>
-              <p class="subpanel-title">Panel A &middot; Valid Suites (n = 1,485) &middot; Line Coverage vs. Mutation Kill Rate</p>
+              <p class="subpanel-title">Panel A &middot; Valid Suites (n = 1,817) &middot; Line Coverage vs. Mutation Kill Rate</p>
               <div class="figure-stage" id="fig2a-container"></div>
             </div>
             <div>
-              <p class="subpanel-title">Panel B &middot; Per-Operator Kill Rate (29,956 Mutants Executed)</p>
+              <p class="subpanel-title">Panel B &middot; Per-Operator Kill Rate (36,973 Mutants Executed)</p>
               <div class="figure-stage" id="fig2b-container"></div>
             </div>
           </div>
           <figcaption class="figure-caption">
-            <strong>Reading Figure 2.</strong> Panel A orders all eight models by valid-suite coverage&ndash;mutation gap (hollow circle: line coverage; filled dot: mutation kill rate). Budget tiers exhibit 8.7 to 10.6 percentage-point gaps despite exceeding 93% line coverage, whereas Gemini 3.7 Flash, 3.8 Flash, and Gemini 4 tighten the gap to 3.2&ndash;4.7 percentage points. Panel B shows why: Constant Replacement (CRP, 76.5% killed across 5,496 mutants) and Relational Boundary swaps (ROR, 79.5% across 2,238 mutants) survive far more often than unary negation or off-by-one edits.
+            <strong>Reading Figure 2.</strong> Panel A orders all nine models by valid-suite coverage&ndash;mutation gap (hollow circle: line coverage; filled dot: mutation kill rate). Budget tiers exhibit 8.7 to 10.6 percentage-point gaps despite exceeding 93% line coverage, whereas Gemini 3.7 Flash, 3.8 Flash, Gemini 4, and Gemini Helium tighten the gap to 3.2&ndash;4.7 percentage points. Panel B shows why: Constant Replacement (CRP, 78.3% killed across 6,894 mutants) and Relational Boundary swaps (ROR, 81.5% across 2,788 mutants) survive far more often than unary negation or off-by-one edits.
           </figcaption>
         </figure>
       </section>
@@ -266,7 +266,7 @@
               <p class="subpanel-title">Figure 3 &middot; Clustered Difference-in-Differences (Split C Drop &minus; Split P Drop)</p>
               <div class="figure-stage" id="fig3-container"></div>
               <figcaption class="figure-caption">
-                <strong>Reading Figure 3.</strong> Each point estimates the excess obfuscation drop on pre-cutoff Split C packages (n = 70) relative to post-cutoff Split P packages (n = 75), with 95% package-clustered bootstrap intervals. All three full-panel models span zero or sit negative, indicating no statistically significant positive pre-cutoff memorization effect despite 8&ndash;21 percentage-point sensitivity to identifier and docstring removal on both splits.
+                <strong>Reading Figure 3.</strong> Each point estimates the excess obfuscation drop on pre-cutoff Split C packages (n = 70) relative to post-cutoff Split P packages (n = 75), with 95% package-clustered bootstrap intervals. All four full-panel models span zero or sit negative, indicating no statistically significant positive pre-cutoff memorization effect despite 7&ndash;21 percentage-point sensitivity to identifier and docstring removal on both splits.
               </figcaption>
             </div>
             <div>
@@ -324,17 +324,17 @@
   author       = {Seth, Ishaan},
   year         = {2026},
   month        = dec,
-  version      = {1.1.0},
+  version      = {1.2.0},
   publisher    = {GitHub and Hugging Face Hub},
   url          = {https://github.com/ishaanseth/mutantbench},
   note         = {Dataset: https://huggingface.co/datasets/ishaanseth/mutantbench}
 }</pre>
       <div class="footer-bar">
-        <span>MutantBench v1.1.0 &middot; Apache-2.0 License &middot; Data exported directly from verified GCP and Gemini Batch API runs.</span>
+        <span>MutantBench v1.2.0 &middot; Apache-2.0 License &middot; Data exported directly from verified GCP and Gemini Batch API runs.</span>
         <div class="footer-links">
           <a href="https://github.com/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
           <a href="https://huggingface.co/datasets/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">Hugging Face Dataset</a>
-          <a href="./leaderboard.json">Raw JSON (v1.1.0)</a>
+          <a href="./leaderboard.json">Raw JSON (v1.2.0)</a>
           <a href="./analysis_summary.json">Analysis Summary JSON</a>
         </div>
       </div>

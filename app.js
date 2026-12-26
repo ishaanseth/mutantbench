@@ -19,10 +19,10 @@
   };
 
   const SEQUENTIAL_HIGHLIGHT_KEYS = [
-    "gemini-3.1-flash-lite_vs_gemini-4-hydrogen",
-    "gemini-3.8-flash_vs_gemini-4-hydrogen",
+    "gemini-3.1-flash-lite_vs_gemini-helium",
+    "gemini-3.8-flash_vs_gemini-helium",
+    "gemini-4-hydrogen_vs_gemini-helium",
     "gemini-3.1-flash-lite_vs_gemini-4-neon",
-    "gemini-3.6-flash_vs_gemini-4-neon",
     "gemini-3.1-flash-lite_vs_gemini-3.8-flash",
   ];
 
@@ -164,7 +164,7 @@
     };
 
     if (rows.length > 0) {
-      setField("models", `${rows.length} (Gemini 3.1\u20134)`);
+      setField("models", `${rows.length} (Gemini 3.1\u20134 + Helium)`);
     }
     if (corpus) {
       setField(
@@ -506,11 +506,17 @@
       )
     );
 
-    // Minimal inline key at top-left inside plot
+    // Pareto frontier polyline + dynamic inline key
+    const paretoSet = computeParetoSet(rows);
+    const frontierRows = rows
+      .filter((r) => paretoSet.has(r.model))
+      .sort((a, b) => a.cost_per_100_tasks_usd - b.cost_per_100_tasks_usd);
+    const dominatedCount = rows.length - frontierRows.length;
+
     const keyG = el("g", { transform: `translate(${padL + 14}, ${padT + 14})` });
     keyG.appendChild(el("circle", { cx: 0, cy: 0, r: 4.2, fill: "var(--accent)" }));
     keyG.appendChild(
-      el("text", { x: 10, y: 4, class: "svg-tick" }, "Pareto frontier (6 models)")
+      el("text", { x: 10, y: 4, class: "svg-tick" }, `Pareto frontier (${frontierRows.length} models)`)
     );
     keyG.appendChild(
       el("circle", {
@@ -522,14 +528,10 @@
         "stroke-width": 1.75,
       })
     );
-    keyG.appendChild(el("text", { x: 206, y: 4, class: "svg-tick" }, "Dominated (2 models)"));
+    keyG.appendChild(
+      el("text", { x: 206, y: 4, class: "svg-tick" }, `Dominated (${dominatedCount} models)`)
+    );
     svg.appendChild(keyG);
-
-    // Pareto frontier polyline
-    const paretoSet = computeParetoSet(rows);
-    const frontierRows = rows
-      .filter((r) => paretoSet.has(r.model))
-      .sort((a, b) => a.cost_per_100_tasks_usd - b.cost_per_100_tasks_usd);
 
     if (frontierRows.length >= 2) {
       const pts = frontierRows
@@ -553,7 +555,8 @@
       "gemini-3.6-flash": { lx: -14, ly: -14, anchor: "end", leader: false },
       "gemini-3.7-flash": { lx: 24, ly: -24, anchor: "start", leader: true },
       "gemini-3.8-flash": { lx: 18, ly: 24, anchor: "start", leader: true },
-      "gemini-4-hydrogen": { lx: -14, ly: -12, anchor: "end", leader: false },
+      "gemini-helium": { lx: -14, ly: -12, anchor: "end", leader: false },
+      "gemini-4-hydrogen": { lx: -14, ly: 20, anchor: "end", leader: true },
       "gemini-4-neon": { lx: -14, ly: -12, anchor: "end", leader: false },
       "gemini-4-carbon": { lx: -22, ly: 32, anchor: "end", leader: true },
     };
