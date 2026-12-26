@@ -1,4 +1,4 @@
-/* MutantBench v1.1.0 — Data-Driven Editorial Leaderboard & Inline SVG Figures
+/* MutantBench v1.4.0 — Data-Driven Editorial Leaderboard & Inline SVG Figures
  * Zero external chart dependencies. Reads ./leaderboard.json and ./analysis_summary.json.
  */
 
@@ -29,10 +29,22 @@
   const state = {
     rows: [],
     summary: null,
+    panel: "main", // "main" (9 low/min models) | "all" (15 configs incl. medium/high)
     view: "unconditional", // "unconditional" | "valid"
     sortKey: "kill_rate",
     sortDir: "desc",
   };
+
+  function getActiveRows() {
+    if (state.panel === "all") return state.rows;
+    const main = state.rows.filter((r) => !r.is_thinking_variant);
+    return main.length > 0 ? main : state.rows;
+  }
+
+  function getMainPanelRows() {
+    const main = state.rows.filter((r) => !r.is_thinking_variant);
+    return main.length > 0 ? main : state.rows;
+  }
 
   /* ---------- Utilities ---------- */
 
@@ -164,7 +176,17 @@
     };
 
     if (rows.length > 0) {
-      setField("models", `${rows.length} (Gemini 3.1\u20134 + Helium)`);
+      const mainCount = rows.filter((r) => !r.is_thinking_variant).length || rows.length;
+      setField(
+        "models",
+        rows.length > mainCount
+          ? `${mainCount} Models \u00b7 ${rows.length} Configs`
+          : `${rows.length} (Gemini 3.1\u20134 + Helium)`
+      );
+      const btnMain = document.getElementById("toggle-panel-main");
+      const btnAll = document.getElementById("toggle-panel-all");
+      if (btnMain) btnMain.textContent = `Main Panel (${mainCount})`;
+      if (btnAll) btnAll.textContent = `All Configs (${rows.length})`;
     }
     if (corpus) {
       setField(
@@ -254,7 +276,8 @@
     const scopeNHeader = document.getElementById("scope-n-header");
     if (!tbody) return;
 
-    const paretoSet = computeParetoSet(state.rows);
+    const activeRows = getActiveRows();
+    const paretoSet = computeParetoSet(activeRows);
     const view = state.view;
 
     if (secLabelEl) {
@@ -264,16 +287,21 @@
       scopeNHeader.textContent = view === "valid" ? "Valid" : "Suites";
     }
     if (captionEl) {
-      const rt = state.summary && state.summary.runtime_stats;
-      const tot = rt && rt.total_executions ? fmtInt(rt.total_executions) : "2,780";
-      const val = rt && rt.valid_executions ? fmtInt(rt.valid_executions) : "1,485";
+      const totExec = activeRows.reduce((acc, r) => acc + (r.n_executions || 0), 0);
+      const totVal = activeRows.reduce((acc, r) => acc + (r.n_valid || 0), 0);
+      const tot = fmtInt(totExec);
+      const val = fmtInt(totVal);
+      const panelDesc =
+        state.panel === "all"
+          ? `all ${activeRows.length} model/thinking configurations`
+          : `the ${activeRows.length}-model main panel (matched low/min thinking)`;
       captionEl.textContent =
         view === "valid"
-          ? `Conditional means across ${val} of ${tot} suites passing the 3\u00d7 flakiness gate. Cov\u2013Mut Gap reports line coverage minus mutation kill rate.`
-          : `Unconditional means across all ${tot} graded suites; invalid or flaky suites are scored as 0.0%. Switch to valid-suite conditioning to inspect the coverage\u2013mutation gap directly.`;
+          ? `Conditional means across ${val} of ${tot} valid suites in ${panelDesc}. Cov\u2013Mut Gap reports line coverage minus mutation kill rate.`
+          : `Unconditional means across ${tot} graded suites in ${panelDesc}; invalid or flaky suites are scored as 0.0%. Switch to valid-suite conditioning to inspect the coverage\u2013mutation gap directly.`;
     }
 
-    const sorted = [...state.rows].sort((a, b) => {
+    const sorted = [...activeRows].sort((a, b) => {
       const va = getMetricAccessor(a, state.sortKey, view);
       const vb = getMetricAccessor(b, state.sortKey, view);
       if (typeof va === "string" && typeof vb === "string") {
@@ -1386,6 +1414,569 @@
       html || `<p class="mono" style="color:var(--ink-muted)">Efficiency summary unavailable.</p>`;
   }
 
+  /* ---------- Figure 4: Test-Time Compute Scaling (3 x 3 Matrix & Trajectories) ---------- */
+
+  function renderFigure4(summary) {
+    const svgContainer = document.getElementById("fig4-container");
+    const tableContainer = document.getElementById("thinking-matrix-panel");
+    const ts = summary && summary.thinking_scaling ? summary.thinking_scaling : null;
+    if (!ts || !Array.isArray(ts.rows) || ts.rows.length === 0) return;
+
+    // Panel A: Connected Cost-Quality Trajectories SVG
+    if (svgContainer) {
+      const W = 560;
+      const H = 350;
+      const padL = 56;
+      const padR = 30;
+      const padT = 36;
+      const padB = 48;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const minCost = 1.2;
+      const maxCost = 12.0;
+      const minY = 0.55;
+      const maxY = 0.90;
+      const logMin = Math.log10(minCost);
+      const logMax = Math.log10(maxCost);
+
+      const xScale = (c) => padL + ((Math.log10(Math.max(c, minCost)) - logMin) / (logMax - logMin)) * plotW;
+      const yScale = (k) => padT + ((maxY - k) / (maxY - minY)) * plotH;
+
+      const svg = el("svg", {
+        class: "figure-svg",
+        viewBox: `0 0 ${W} ${H}`,
+        role: "img",
+        "aria-label":
+          "Connected cost-quality trajectories for gemini-helium, gemini-4-hydrogen, and gemini-4-neon across low, medium, and high thinking effort on 90 matched Split P tasks.",
+      });
+
+      // Horizontal Y gridlines (60%..90%)
+      for (const pct of [60, 70, 80, 90]) {
+        const y = yScale(pct / 100);
+        svg.appendChild(
+          el("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "var(--rule-hairline)", "stroke-width": 1 })
+        );
+        svg.appendChild(
+          el("text", { x: padL - 9, y: y + 4, "text-anchor": "end", class: "svg-tick" }, `${pct}%`)
+        );
+      }
+
+      // Vertical log-X ticks
+      for (const tick of [1.5, 2.0, 3.0, 5.0, 10.0]) {
+        const x = xScale(tick);
+        svg.appendChild(
+          el("line", {
+            x1: x,
+            y1: padT,
+            x2: x,
+            y2: H - padB,
+            stroke: "var(--rule-hairline)",
+            "stroke-width": 1,
+            "stroke-dasharray": "2 3",
+          })
+        );
+        svg.appendChild(
+          el("text", { x, y: H - padB + 17, "text-anchor": "middle", class: "svg-tick" }, `$${tick.toFixed(tick >= 10 ? 0 : 2)}`)
+        );
+      }
+
+      // Axes
+      svg.appendChild(
+        el("line", { x1: padL, y1: H - padB, x2: W - padR, y2: H - padB, stroke: "var(--ink)", "stroke-width": 1.2 })
+      );
+      svg.appendChild(
+        el("line", { x1: padL, y1: padT, x2: padL, y2: H - padB, stroke: "var(--ink)", "stroke-width": 1.2 })
+      );
+      svg.appendChild(
+        el(
+          "text",
+          { x: padL + plotW / 2, y: H - 8, "text-anchor": "middle", class: "svg-axis-label" },
+          "Batch API Cost per 100 Tasks (USD, log scale)"
+        )
+      );
+      svg.appendChild(
+        el(
+          "text",
+          {
+            x: 15,
+            y: padT + plotH / 2,
+            "text-anchor": "middle",
+            transform: `rotate(-90 15 ${padT + plotH / 2})`,
+            class: "svg-axis-label",
+          },
+          "Matched Kill Rate (%, n = 90)"
+        )
+      );
+
+      // Model series styling (anti-slop editorial encoding: accent solid, ink dashed, muted dotted)
+      const SERIES = [
+        {
+          id: "gemini-helium",
+          label: "helium",
+          stroke: "var(--accent)",
+          dash: null,
+          shape: "circle",
+          fill: "var(--accent)",
+        },
+        {
+          id: "gemini-4-neon",
+          label: "4-neon",
+          stroke: "var(--ink)",
+          dash: "5 3",
+          shape: "square",
+          fill: "var(--ink)",
+        },
+        {
+          id: "gemini-4-hydrogen",
+          label: "4-hydrogen",
+          stroke: "var(--ink-muted)",
+          dash: "2 2",
+          shape: "hollow",
+          fill: "var(--bg-paper)",
+        },
+      ];
+
+      // Compact top inline key
+      const keyG = el("g", { transform: `translate(${padL + 6}, 16)` });
+      SERIES.forEach((s, i) => {
+        const ox = i * 150;
+        keyG.appendChild(
+          el("line", {
+            x1: ox,
+            y1: 0,
+            x2: ox + 20,
+            y2: 0,
+            stroke: s.stroke,
+            "stroke-width": 1.8,
+            "stroke-dasharray": s.dash,
+          })
+        );
+        if (s.shape === "square") {
+          keyG.appendChild(el("rect", { x: ox + 7, y: -3.5, width: 7, height: 7, fill: s.fill }));
+        } else {
+          keyG.appendChild(
+            el("circle", {
+              cx: ox + 10,
+              cy: 0,
+              r: 3.8,
+              fill: s.fill,
+              stroke: s.stroke,
+              "stroke-width": 1.6,
+            })
+          );
+        }
+        keyG.appendChild(el("text", { x: ox + 26, y: 4, class: "svg-tick" }, s.label));
+      });
+      svg.appendChild(keyG);
+
+      // Deterministic non-overlapping point label offsets
+      const PT_OFFSETS = {
+        "gemini-helium:low": { dx: 0, dy: -12, anchor: "middle" },
+        "gemini-helium:medium": { dx: 8, dy: -12, anchor: "start" },
+        "gemini-helium:high": { dx: -8, dy: -12, anchor: "end" },
+        "gemini-4-neon:low": { dx: 0, dy: -12, anchor: "middle" },
+        "gemini-4-neon:medium": { dx: 4, dy: -14, anchor: "middle" },
+        "gemini-4-neon:high": { dx: 0, dy: 18, anchor: "end" },
+        "gemini-4-hydrogen:low": { dx: 0, dy: 18, anchor: "middle" },
+        "gemini-4-hydrogen:medium": { dx: 0, dy: 18, anchor: "middle" },
+        "gemini-4-hydrogen:high": { dx: -6, dy: 18, anchor: "end" },
+      };
+
+      const LEVEL_SHORT = { low: "low", medium: "med", high: "high" };
+
+      for (const s of SERIES) {
+        const pts = ts.rows
+          .filter((r) => r.base_model === s.id)
+          .sort((a, b) => (a.level_rank || 0) - (b.level_rank || 0));
+        if (pts.length === 0) continue;
+
+        // Connecting trajectory polyline
+        const polyPts = pts
+          .map((r) => `${xScale(r.cost_per_100_tasks_usd).toFixed(1)},${yScale(r.kill_rate).toFixed(1)}`)
+          .join(" ");
+        svg.appendChild(
+          el("polyline", {
+            points: polyPts,
+            fill: "none",
+            stroke: s.stroke,
+            "stroke-width": 1.75,
+            "stroke-dasharray": s.dash,
+          })
+        );
+
+        for (const r of pts) {
+          const cx = xScale(r.cost_per_100_tasks_usd);
+          const cy = yScale(r.kill_rate);
+          const g = el("g", {
+            "aria-label": `${r.base_model} (${r.thinking_level}): ${fmtPct(r.kill_rate)} kill rate at ${fmtUsd(r.cost_per_100_tasks_usd)} per 100 tasks`,
+          });
+
+          // Subtle vertical CI bar
+          const yLo = yScale(Math.max(minY, r.ci_low));
+          const yHi = yScale(Math.min(maxY, r.ci_high));
+          g.appendChild(
+            el("line", {
+              x1: cx,
+              y1: yHi,
+              x2: cx,
+              y2: yLo,
+              stroke: s.stroke,
+              "stroke-width": 1,
+              opacity: "0.35",
+            })
+          );
+
+          // Invisible hit target + marker
+          g.appendChild(el("circle", { cx, cy, r: 12, fill: "transparent" }));
+          if (s.shape === "square") {
+            g.appendChild(
+              el("rect", {
+                x: cx - 4.2,
+                y: cy - 4.2,
+                width: 8.4,
+                height: 8.4,
+                fill: s.fill,
+                stroke: s.stroke,
+                "stroke-width": 1.2,
+              })
+            );
+          } else {
+            g.appendChild(
+              el("circle", {
+                cx,
+                cy,
+                r: 4.5,
+                fill: s.fill,
+                stroke: s.stroke,
+                "stroke-width": 1.7,
+              })
+            );
+          }
+
+          const off = PT_OFFSETS[`${r.base_model}:${r.thinking_level}`] || { dx: 0, dy: -10, anchor: "middle" };
+          const shortLvl = LEVEL_SHORT[r.thinking_level] || r.thinking_level;
+          g.appendChild(
+            el(
+              "text",
+              {
+                x: cx + off.dx,
+                y: cy + off.dy,
+                "text-anchor": off.anchor,
+                class: s.id === "gemini-helium" ? "svg-data-label-accent" : "svg-data-label-muted",
+              },
+              `${shortLvl} ${(r.kill_rate * 100).toFixed(1)}%`
+            )
+          );
+
+          bindTooltip(g, `${r.base_model} @ ${r.thinking_level}`, [
+            ["Matched Kill Rate", `${fmtPct(r.kill_rate)} [${(r.ci_low * 100).toFixed(1)}, ${(r.ci_high * 100).toFixed(1)}]`],
+            ["Validity Rate", `${fmtPct(r.validity_rate)} (${r.n_valid}/${r.n_matched})`],
+            ["Valid Kill Rate", fmtPct(r.valid_kill_rate)],
+            ["Valid Cov\u2013Mut Gap", `+${(r.valid_coverage_mutation_gap * 100).toFixed(1)} pp`],
+            ["Avg Thoughts", `${fmtInt(Math.round(r.avg_thoughts_tokens || 0))} tok`],
+            ["Batch Cost / 100", fmtUsd(r.cost_per_100_tasks_usd)],
+          ]);
+
+          svg.appendChild(g);
+        }
+      }
+
+      svgContainer.innerHTML = "";
+      svgContainer.appendChild(svg);
+    }
+
+    // Panel B: Crisp booktabs 3x3 Thinking-Effort Matrix
+    if (tableContainer) {
+      const modelOrder = ["gemini-4-neon", "gemini-helium", "gemini-4-hydrogen"];
+      const ordered = [...ts.rows].sort((a, b) => {
+        const ia = modelOrder.indexOf(a.base_model);
+        const ib = modelOrder.indexOf(b.base_model);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || (a.level_rank || 0) - (b.level_rank || 0);
+      });
+
+      const rowsHtml = ordered
+        .map((r) => {
+          const isLow = r.thinking_level === "low";
+          const tightGap = r.valid_coverage_mutation_gap <= 0.03;
+          return `<tr>
+            <td class="mono">${escapeHtml(shortModel(r.base_model))}</td>
+            <td class="mono">${escapeHtml(r.thinking_level === "medium" ? "med" : r.thinking_level)}</td>
+            <td data-numeric="true">${fmtInt(Math.round(r.avg_thoughts_tokens || 0))}</td>
+            <td data-numeric="true"${isLow ? ' class="gap-emphasis"' : ""}>${fmtPct(r.kill_rate)}</td>
+            <td data-numeric="true">${fmtPct(r.validity_rate)}</td>
+            <td data-numeric="true"${tightGap ? ' class="gap-emphasis"' : ""}>+${(r.valid_coverage_mutation_gap * 100).toFixed(1)} pp</td>
+            <td data-numeric="true">${fmtUsd(r.cost_per_100_tasks_usd)}</td>
+          </tr>`;
+        })
+        .join("");
+
+      tableContainer.innerHTML = `<table class="compact-booktabs" aria-label="Matched 3 by 3 thinking-effort scaling matrix">
+        <thead>
+          <tr>
+            <th scope="col">Model</th>
+            <th scope="col">Think</th>
+            <th scope="col" data-numeric="true">Thoughts</th>
+            <th scope="col" data-numeric="true">Kill</th>
+            <th scope="col" data-numeric="true">Valid</th>
+            <th scope="col" data-numeric="true">Gap</th>
+            <th scope="col" data-numeric="true">$/100</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+    }
+  }
+
+  /* ---------- Figure 5: Exhaustive FOM vs SOM & Dynamic Subsumption ---------- */
+
+  function renderFigure5(summary) {
+    const svgContainer = document.getElementById("fig5-container");
+    const ledgerContainer = document.getElementById("exhaustive-ledger-panel");
+    const ex = summary && summary.exhaustive_study ? summary.exhaustive_study : null;
+    if (!ex || !Array.isArray(ex.per_model) || ex.per_model.length === 0) return;
+
+    // Panel A: Horizontal dumbbell comparing Exhaustive FOM vs Coupled SOM kill rates
+    if (svgContainer) {
+      const rows = [...ex.per_model].sort(
+        (a, b) => b.exhaustive_fom_kill_rate - a.exhaustive_fom_kill_rate
+      );
+      const W = 560;
+      const rowH = 25;
+      const padL = 172;
+      const padR = 64;
+      const padT = 36;
+      const padB = 38;
+      const H = padT + rows.length * rowH + padB;
+      const plotW = W - padL - padR;
+
+      const minX = 0.80;
+      const maxX = 1.00;
+      const xScale = (v) => padL + ((Math.max(minX, Math.min(maxX, v)) - minX) / (maxX - minX)) * plotW;
+
+      const svg = el("svg", {
+        class: "figure-svg",
+        viewBox: `0 0 ${W} ${H}`,
+        role: "img",
+        "aria-label":
+          "Horizontal dumbbell chart comparing exhaustive first-order mutation kill rate and coupled second-order mutation kill rate across all 15 model configurations.",
+      });
+
+      // Inline key
+      const keyG = el("g", { transform: `translate(${padL}, 14)` });
+      keyG.appendChild(
+        el("circle", {
+          cx: 0,
+          cy: 0,
+          r: 3.8,
+          fill: "var(--bg-paper)",
+          stroke: "var(--ink)",
+          "stroke-width": 1.6,
+        })
+      );
+      keyG.appendChild(el("text", { x: 9, y: 4, class: "svg-tick" }, "Exhaustive FOM"));
+      keyG.appendChild(el("circle", { cx: 132, cy: 0, r: 3.8, fill: "var(--accent)" }));
+      keyG.appendChild(el("text", { x: 141, y: 4, class: "svg-tick" }, "Coupled SOM"));
+      svg.appendChild(keyG);
+
+      svg.appendChild(
+        el("text", { x: W - 4, y: 18, "text-anchor": "end", class: "svg-tick" }, "FOM")
+      );
+
+      for (const pct of [80, 85, 90, 95, 100]) {
+        const x = xScale(pct / 100);
+        svg.appendChild(
+          el("line", {
+            x1: x,
+            y1: padT - 4,
+            x2: x,
+            y2: H - padB,
+            stroke: "var(--rule-hairline)",
+            "stroke-width": 1,
+          })
+        );
+        svg.appendChild(
+          el("text", { x, y: H - padB + 16, "text-anchor": "middle", class: "svg-tick" }, `${pct}%`)
+        );
+      }
+
+      svg.appendChild(
+        el("line", {
+          x1: padL,
+          y1: H - padB,
+          x2: W - padR,
+          y2: H - padB,
+          stroke: "var(--ink)",
+          "stroke-width": 1.1,
+        })
+      );
+      svg.appendChild(
+        el(
+          "text",
+          { x: padL + plotW / 2, y: H - 4, "text-anchor": "middle", class: "svg-axis-label" },
+          `Kill Rate (%, \u03c1 = ${Number(ex.sampled_vs_exhaustive_spearman_rho).toFixed(3)}, r = ${Number(ex.sampled_vs_exhaustive_pearson_r).toFixed(4)}, MAE = ${(Number(ex.sampled_vs_exhaustive_mae) * 100).toFixed(2)} pp)`
+        )
+      );
+
+      rows.forEach((r, idx) => {
+        const y = padT + idx * rowH + rowH / 2;
+        const xFom = xScale(r.exhaustive_fom_kill_rate);
+        const xSom = xScale(r.second_order_kill_rate);
+        const topTier = r.exhaustive_fom_kill_rate >= 0.94;
+
+        const g = el("g", {
+          "aria-label": `${r.model}: ${fmtPct(r.exhaustive_fom_kill_rate)} exhaustive FOM, ${fmtPct(r.second_order_kill_rate)} coupled SOM`,
+        });
+
+        g.appendChild(
+          el("line", {
+            x1: padL,
+            y1: y,
+            x2: W - padR,
+            y2: y,
+            stroke: "var(--rule-hairline)",
+            "stroke-width": 0.7,
+            "stroke-dasharray": "1 3",
+          })
+        );
+
+        g.appendChild(
+          el(
+            "text",
+            {
+              x: padL - 10,
+              y: y + 4,
+              "text-anchor": "end",
+              class: topTier ? "svg-data-label" : "svg-data-label-muted",
+            },
+            shortModel(r.model)
+          )
+        );
+
+        g.appendChild(
+          el("line", {
+            x1: xFom,
+            y1: y,
+            x2: xSom,
+            y2: y,
+            stroke: "var(--ink-muted)",
+            "stroke-width": 1.4,
+          })
+        );
+
+        g.appendChild(
+          el("circle", {
+            cx: xFom,
+            cy: y,
+            r: 3.8,
+            fill: "var(--bg-paper)",
+            stroke: "var(--ink)",
+            "stroke-width": 1.5,
+          })
+        );
+
+        g.appendChild(
+          el("circle", {
+            cx: xSom,
+            cy: y,
+            r: 3.8,
+            fill: "var(--accent)",
+          })
+        );
+
+        g.appendChild(
+          el(
+            "text",
+            {
+              x: W - 4,
+              y: y + 4,
+              "text-anchor": "end",
+              class: topTier ? "svg-data-label-accent" : "svg-data-label-muted",
+            },
+            fmtPct(r.exhaustive_fom_kill_rate)
+          )
+        );
+
+        g.appendChild(
+          el("rect", {
+            x: 0,
+            y: y - rowH / 2,
+            width: W,
+            height: rowH,
+            fill: "transparent",
+          })
+        );
+
+        const deltaPp =
+          r.delta_exhaustive_minus_sampled !== null && r.delta_exhaustive_minus_sampled !== undefined
+            ? `${r.delta_exhaustive_minus_sampled >= 0 ? "+" : ""}${(r.delta_exhaustive_minus_sampled * 100).toFixed(2)} pp`
+            : "\u2014";
+
+        bindTooltip(g, `${r.model} \u00b7 Exhaustive Study`, [
+          ["Valid Suites", fmtInt(r.n_valid_suites)],
+          ["Sampled FOM Kill", r.sampled_valid_kill_rate != null ? fmtPct(r.sampled_valid_kill_rate, 2) : "\u2014"],
+          ["Exhaustive FOM Kill", fmtPct(r.exhaustive_fom_kill_rate, 2)],
+          ["Delta (Exh \u2212 Samp)", deltaPp],
+          ["Coupled SOM Kill", fmtPct(r.second_order_kill_rate, 2)],
+        ]);
+
+        svg.appendChild(g);
+      });
+
+      svgContainer.innerHTML = "";
+      svgContainer.appendChild(svg);
+    }
+
+    // Panel B: Subsumption Summary Ledger + Per-Operator Equivalent-Mutant Upper Bounds
+    if (ledgerContainer) {
+      const opBounds = ex.operator_equivalent_bounds || {};
+      const opRows = Object.entries(opBounds)
+        .map(([op, st]) => ({ op, ...st }))
+        .sort((a, b) => b.equiv_upper_bound - a.equiv_upper_bound);
+
+      const opHtml = opRows
+        .map((r) => {
+          const high = r.equiv_upper_bound >= 0.10;
+          return `<tr>
+            <td class="mono">${escapeHtml(r.op)}</td>
+            <td>${escapeHtml(OPERATOR_LABELS[r.op] || r.op)}</td>
+            <td data-numeric="true">${fmtInt(r.unkilled_foms)} / ${fmtInt(r.total_foms)}</td>
+            <td data-numeric="true"${high ? ' class="gap-emphasis"' : ""}>${fmtPct(r.equiv_upper_bound)}</td>
+          </tr>`;
+        })
+        .join("");
+
+      ledgerContainer.innerHTML = `<div class="router-ledger" style="margin-top:0;border-top:none;padding-top:0;">
+        <dl class="router-stats-dl">
+          <dt>Exhaustive Executions</dt>
+          <dd>${fmtInt(ex.total_mutant_executions)} (${fmtInt(ex.total_fom_executions)} FOM &middot; ${fmtInt(ex.total_som_executions)} SOM)</dd>
+          <dt>Minimal Dominator Ratio</dt>
+          <dd class="gap-emphasis">${fmtPct(ex.dominator_ratio, 2)} (${fmtInt(ex.minimal_dominators_total)} / ${fmtInt(ex.unique_foms_killed)} killed FOMs)</dd>
+          <dt>Equiv. Mutant Upper Bound</dt>
+          <dd>${fmtPct(ex.equivalent_mutant_upper_bound, 2)} (${fmtInt(ex.unique_foms_total - ex.unique_foms_killed)} / ${fmtInt(ex.unique_foms_total)} unkilled)</dd>
+          <dt>SOM Fault Masking Rate</dt>
+          <dd>${fmtPct(ex.som_fault_masking_rate, 2)} (0 / ${fmtInt(ex.som_both_parents_killed_pairs)} pairs)</dd>
+        </dl>
+      </div>
+      <div style="margin-top:var(--s-4);">
+        <p class="subpanel-title" style="border-bottom:none;margin-bottom:var(--s-2);padding-bottom:0;">
+          Empirical Equivalent-Mutant Upper Bound by Operator
+        </p>
+        <table class="compact-booktabs" aria-label="Empirical equivalent-mutant upper bound by operator">
+          <thead>
+            <tr>
+              <th scope="col">Op</th>
+              <th scope="col">Class</th>
+              <th scope="col" data-numeric="true">Unkilled / Total</th>
+              <th scope="col" data-numeric="true">Upper Bound</th>
+            </tr>
+          </thead>
+          <tbody>${opHtml}</tbody>
+        </table>
+      </div>`;
+    }
+  }
+
   /* ---------- Theme Toggle (Paper / Archival Dark) ---------- */
 
   function syncThemeButton() {
@@ -1427,6 +2018,18 @@
 
   function bindControls() {
     bindThemeToggle();
+    document.querySelectorAll(".panel-toggle button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextPanel = btn.getAttribute("data-panel");
+        if (!nextPanel || nextPanel === state.panel) return;
+        state.panel = nextPanel;
+        document.querySelectorAll(".panel-toggle button").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b === btn));
+        });
+        renderLeaderboardTable();
+      });
+    });
+
     document.querySelectorAll(".view-toggle button").forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextView = btn.getAttribute("data-view");
@@ -1502,11 +2105,14 @@
 
       hydrateStudyLedger(state.rows, state.summary);
       renderLeaderboardTable();
-      renderFigure1(state.rows);
-      renderFigure2a(state.rows);
+      const mainRows = getMainPanelRows();
+      renderFigure1(mainRows);
+      renderFigure2a(mainRows);
       renderFigure2b(state.summary);
-      renderFigure3(state.rows, state.summary);
+      renderFigure3(mainRows, state.summary);
       renderEfficiencyPanel(state.summary);
+      renderFigure4(state.summary);
+      renderFigure5(state.summary);
     } catch (err) {
       const tbody = document.getElementById("leaderboard-tbody");
       if (tbody) {

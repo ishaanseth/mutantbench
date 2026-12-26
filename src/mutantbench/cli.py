@@ -936,7 +936,13 @@ def cmd_run_delta(
     region: str = typer.Option("us-central1", help="GCP region."),
     zone: str = typer.Option("us-central1-a", help="Primary Spot VM zone."),
     base_image_version: str = typer.Option("v1", help="Artifact Registry mb-envs/mb-worker tag."),
-    spot_workers: int = typer.Option(6, help="Parallel sandbox workers on c2d-highcpu-8 Spot VM."),
+    spot_workers: int = typer.Option(6, help="Parallel sandbox workers on Spot VM."),
+    machine_type: str | None = typer.Option(
+        None, help="Optional GCE Spot machine type override (e.g. c2d-highcpu-32)."
+    ),
+    batch_only: bool = typer.Option(
+        False, "--batch-only", help="Run Batch API generation only without launching Spot grading."
+    ),
 ) -> None:
     """Incrementally benchmark additional Gemini models, append to BQ, and refresh exports."""
     model_list = [m.strip() for m in models.split(",") if m.strip()]
@@ -948,6 +954,8 @@ def cmd_run_delta(
         zone=zone,
         base_image_version=base_image_version,
         spot_workers=spot_workers,
+        machine_type=machine_type,
+        batch_only=batch_only,
     )
     typer.echo(json.dumps(res, indent=2))
 

@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mutantbench.config import ModelsConfig, PricingConfig
+from mutantbench.config import ModelsConfig, PricingConfig, base_model_id
 from mutantbench.discover.snapshot import load_snapshot_manifest
 from mutantbench.llm.client import validate_model_generation_params
 from mutantbench.llm.guard import BatchCostProjection, BudgetGuard, check_lock_sentinel
@@ -390,7 +390,7 @@ def submit_batch_jsonl(
         uploaded_name = str(uploaded.name)
         display_name = f"mb-{model}-{split}-{ts.strftime('%Y%m%d%H%M')}"
         job = client.batches.create(
-            model=model,
+            model=base_model_id(model),
             src=uploaded_name,
             config={"display_name": display_name},
         )

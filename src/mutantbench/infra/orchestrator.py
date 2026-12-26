@@ -17,6 +17,7 @@ from typing import Any
 
 from mutantbench.analysis.pareto import analyze_executions_jsonl
 from mutantbench.config import (
+    base_model_id,
     default_repo_root,
     load_budgets_config,
     load_models_config,
@@ -343,6 +344,7 @@ def _run_spot_job(
     input_tar: Path,
     spot_workers: int,
     extract_root: Path | None = None,
+    machine_type: str | None = None,
 ) -> dict[str, Any]:
     from google.cloud import storage  # type: ignore[import-untyped]
 
@@ -395,23 +397,27 @@ def _run_spot_job(
                 f"mb_project_id={project_id},mb_region={region},"
                 f"mb_dataset_version={dataset_version},mb_workers={spot_workers}"
             )
+            eff_machine = machine_type or "c2d-highcpu-8"
             _log(
-                f"Launching 1 x c2d-highcpu-8 Spot VM '{vm_name}' in {cur_zone} "
-                f"(attempt {attempt}/3, 8/12 CPUS_ALL_REGIONS)..."
+                f"Launching 1 x {eff_machine} Spot VM '{vm_name}' in {cur_zone} "
+                f"(attempt {attempt}/3, workers={spot_workers})..."
             )
+            create_cmd = [
+                gcloud_bin,
+                "compute",
+                "instances",
+                "create",
+                vm_name,
+                f"--project={project_id}",
+                f"--zone={cur_zone}",
+                f"--source-instance-template={template_name}",
+                f"--metadata={meta_str}",
+                f"--metadata-from-file=startup-script={lf_script}",
+            ]
+            if machine_type:
+                create_cmd.append(f"--machine-type={machine_type}")
             create_proc = subprocess.run(
-                [
-                    gcloud_bin,
-                    "compute",
-                    "instances",
-                    "create",
-                    vm_name,
-                    f"--project={project_id}",
-                    f"--zone={cur_zone}",
-                    f"--source-instance-template={template_name}",
-                    f"--metadata={meta_str}",
-                    f"--metadata-from-file=startup-script={lf_script}",
-                ],
+                create_cmd,
                 capture_output=True,
                 text=True,
                 check=False,
@@ -1163,6 +1169,8 @@ def run_delta_models(
     bucket_name: str | None = None,
     base_image_version: str = "v1",
     spot_workers: int = 6,
+    machine_type: str | None = None,
+    batch_only: bool = False,
 ) -> dict[str, Any]:
     """Batch-generate, Spot-grade, free-BQ-append, and re-analyze an incremental set of models."""
     from google.cloud import bigquery, storage  # type: ignore[import-untyped]
@@ -1285,9 +1293,19 @@ def run_delta_models(
             )
         return out_rows
 
+    grouped: dict[str, list[str]] = {}
+    for m in models:
+        grouped.setdefault(base_model_id(m), []).append(m)
+
+    def _run_base_group(group_models: list[str]) -> list[dict[str, Any]]:
+        group_out: list[dict[str, Any]] = []
+        for gm in group_models:
+            group_out.extend(_run_one_model(gm))
+        return group_out
+
     collected_batch: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=max(1, len(models))) as pool:
-        for fut in [pool.submit(_run_one_model, m) for m in models]:
+    with ThreadPoolExecutor(max_workers=max(1, len(grouped))) as pool:
+        for fut in [pool.submit(_run_base_group, grp) for grp in grouped.values()]:
             collected_batch.extend(fut.result())
 
     # Deduplicate-append delta generations into all_generations.jsonl
@@ -1306,7 +1324,24 @@ def run_delta_models(
             afh.write("\n".join(new_gen_lines) + "\n")
     _log(f"Appended {len(new_gen_lines)} new delta generations into all_generations.jsonl.")
 
-    # Grade ONLY delta_gens_path on ephemeral 1 x c2d-highcpu-8 Spot VM (reuses mb-envs:v1)
+    if batch_only:
+        final_sum = ledger.summary()
+        return {
+            "delta_tag": delta_tag,
+            "models_added": models,
+            "batch_only": True,
+            "batch_collected": collected_batch,
+            "delta_generations_jsonl": str(delta_gens_path),
+            "gemini_spent_usd": final_sum.spent_usd,
+            "gemini_headroom_usd": round(
+                budgets_cfg.gemini.mutantbench_cap_usd
+                - final_sum.spent_usd
+                - final_sum.in_flight_usd,
+                6,
+            ),
+        }
+
+    # Grade ONLY delta_gens_path on ephemeral Spot VM (reuses mb-envs:v1)
     delta_rel = delta_gens_path.relative_to(repo_root).as_posix()
     input_tar = repo_root / "data" / "jobs" / f"execute_{delta_tag}_input.tar.gz"
     _create_posix_tar_gz(
@@ -1329,6 +1364,7 @@ def run_delta_models(
         input_tar=input_tar,
         spot_workers=spot_workers,
         extract_root=delta_extract_root,
+        machine_type=machine_type,
     )
 
     # Deduplicate-append delta execution & mutant rows into master data/results/ JSONLs

@@ -109,6 +109,19 @@ def test_thinking_tokens_billed_at_output_rate_and_38_repricing() -> None:
     assert he_live == pytest.approx(1.50 + 0.075 + 7.50)
     assert he_batch == pytest.approx(0.75 + 0.0375 + 3.75)
 
+    # Alias `model@thinking_level` inherits base pricing (including Helium 95% cache discount)
+    he_med = compute_cost_usd(
+        pricing,
+        "gemini-helium@medium",
+        "batch",
+        prompt_tokens=2_000_000,
+        cached_tokens=1_000_000,
+        candidates_tokens=500_000,
+        thoughts_tokens=500_000,
+        at_utc=dec,
+    )
+    assert he_med == pytest.approx(he_batch)
+
 
 def test_models_config_locks_post_cutoff_and_fallback_chain() -> None:
     models = load_models_config()

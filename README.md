@@ -21,12 +21,12 @@ Line coverage is easy to game: a test suite can execute 95% of lines with weak a
 
 ---
 
-## Verified Benchmark Results (`v1.2.0`, Dec 2026)
+## Verified Benchmark Results (`v1.4.0`, Dec 2026)
 
 ### Dataset & Execution Footprint
 - **Corpus:** **22 distinct Python packages** (**15** post-`2026-12-01` Split P + **7** pre-`2024-01-31` Split C), **281** high-signal pure functions, **426** task variants (**211 P**, **70 C**, **145 O**), and **6,255** original sampled mutants.
-- **Scale Graded:** **9 Gemini models**, **3,206** generated pytest suites (0 Batch API errors), and **36,973** individual mutant executions graded on ephemeral `c2d-highcpu-8` Spot VMs (6 parallel single-container-per-suite tmpfs sandboxes; median suite grading `16.6s`, p95 `54.1s`).
-- **Warehouse & Public Release:** All `3,206` generations, `3,206` executions, and `36,973` mutant results loaded into BigQuery (`mutantbench.*`) exclusively via **free BigQuery Load Jobs** (zero streaming inserts), and published as multi-config Apache Parquet on Hugging Face Hub (`ishaanseth/mutantbench`).
+- **Scale Graded:** **9 Gemini models across 15 model/thinking configurations**, **3,746** generated pytest suites (0 Batch API errors), **44,763** stratified mutant executions on ephemeral `c2d-highcpu-8` and `c2d-highcpu-32` (`24` parallel workers) Spot VMs, plus **110,216** exhaustive first-order (`38,530`) and coupled second-order (`71,686`) mutant executions on a **160-vCPU Cloud Run Jobs** fan-out (`48` tasks × `4` vCPU, `40` concurrent, `43m 41s`).
+- **Warehouse & Public Release:** All `3,746` generations, `3,746` executions, `44,763` stratified mutant results, and `110,216` exhaustive FOM/SOM results (`mutantbench.exhaustive_mutant_results`) loaded into BigQuery exclusively via **free BigQuery Load Jobs** (zero streaming inserts), and published as multi-config Apache Parquet on Hugging Face Hub (`ishaanseth/mutantbench`).
 
 ### Cost-Quality Leaderboard (9 Gemini Models, Batch API)
 
@@ -47,11 +47,37 @@ Line coverage is easy to game: a test suite can execute 95% of lines with weak a
 > 2. **Unconditional vs. valid-suite coverage:** Main-table **Line Cov** and **Kill Rate** are unconditional means across all evaluated suites (scoring invalid/flaky suites as `0.0%`). Conditional on passing the 3x-flakiness validity gate (`1,817 / 3,206` valid suites), Flash-Lite and early 3.x models show wide coverage–mutation gaps (`gemini-3.5-flash-lite`: **96.6% line coverage** vs. **86.0% kill rate**, **10.6 pp gap**; `gemini-3.1-flash-lite`: **93.8% vs. 84.1%**, **9.7 pp gap**; `gemini-3.6-flash`: **97.6% vs. 88.9%**, **8.7 pp gap**), whereas `gemini-3.7-flash`, `gemini-3.8-flash`, Gemini 4, and `gemini-helium` (`98.5%` line cov vs. `94.0%` kill rate, **4.5 pp gap**) tighten the gap to **3.2–4.7 pp**.
 > 3. **Confidence intervals:** All 95% CIs use package-clustered bootstrap resampling (2,000 replicates) so correlated functions within the same repository do not inflate statistical precision.
 
+### Test-Time Compute Scaling (`3 × 3` Thinking-Effort Study, Uniform `n = 90` Matched Split P)
+
+All three flagship models (`gemini-4-neon`, `gemini-helium`, `gemini-4-hydrogen`) were evaluated on the exact same `n = 90` post-`2026-12-01` `Split P` tasks across `thinking_level ∈ {low, medium, high}` (`max_output_tokens = 8,192` for `medium`, `16,384` for `high`):
+
+| Model | Thinking | Avg Thoughts | Matched Kill Rate (95% CI) | Validity Rate | Valid Kill Rate | Valid Cov–Mut Gap | Batch Cost / 100 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`gemini-4-neon`** | `low` | 1,771 | **80.7%** `[75.5%, 86.4%]` | **85.6%** | 94.3% | 3.6 pp | $4.06 |
+| `gemini-4-neon` | `medium` | 4,396 | 68.1% `[59.0%, 78.5%]` | 76.7% | 88.8% | 6.2 pp | $6.04 |
+| `gemini-4-neon` | `high` | 8,390 | 66.6% `[56.1%, 77.0%]` | 71.1% | 93.6% | **3.0 pp** | $9.81 |
+| **`gemini-helium`** | `low` | 782 | **75.2%** `[67.1%, 83.8%]` | **80.0%** | 94.0% | 4.5 pp | $1.53 |
+| `gemini-helium` | `medium` | 1,876 | 74.6% `[67.7%, 82.1%]` | 77.8% | **96.0%** | **2.8 pp** | $2.19 |
+| `gemini-helium` | `high` | 5,396 | 67.7% `[57.8%, 78.2%]` | 71.1% | 95.2% | **2.5 pp** | $3.86 |
+| **`gemini-4-hydrogen`** | `low` | 1,197 | **71.0%** `[60.6%, 80.5%]` | **75.6%** | 94.0% | 4.3 pp | $1.63 |
+| `gemini-4-hydrogen` | `medium` | 3,118 | 70.0% `[60.7%, 80.2%]` | 74.4% | 94.0% | 3.8 pp | $2.50 |
+| `gemini-4-hydrogen` | `high` | 4,714 | 66.1% `[56.3%, 75.8%]` | 70.0% | 94.4% | **3.3 pp** | $3.34 |
+
+### Exhaustive First-Order, Coupled Second-Order, & Dynamic Subsumption Study (`v1.4.0`, `$0.00` Gemini API)
+
+Using our GCP Welcome credits on a 160-vCPU Cloud Run Jobs fan-out (`mb-exhaustive-v14`, 48 sharded tasks × 4 vCPU, deleted immediately upon completion), we re-graded every valid unobfuscated suite across all 15 configurations against **100% exhaustive First-Order Mutants (FOMs, up to 250/fn)** and **up to 40 Coupled Second-Order Mutants (SOMs)** per function (**110,216** total mutant executions across **269** functions):
+
+- **Sampling Fidelity Validated:** Stratified 40-mutant sampling reproduces exhaustive FOM kill rates across all 15 configurations with **Spearman $\rho = 0.9929$**, **Pearson $r = 0.9998$**, and **0.06 pp MAE** (`0.000551`).
+- **Dynamic Subsumption Dominators (18.8x Compression):** Across **6,343** unique FOMs (**5,856** killed by at least one model), only **312** minimal dominator equivalence classes (**5.33%** minimal dominator ratio) subsume the entire kill matrix.
+- **Empirical Equivalent-Mutant Upper Bound:** **7.68%** overall (`487 / 6,343` unkilled across all 15 models), concentrated in **CRP** (**16.0%**, `204 / 1,273`), **ROR** (**10.7%**, `49 / 458`), and **LCR** (**8.5%**, `37 / 437`), vs. **OBO** (**0.0%**, `0 / 25`) and **NEG** (**2.4%**, `22 / 925`).
+- **Coupled Second-Order Fault Coupling:** Across **71,686** coupled SOM executions (**97.3%** overall kill rate) and **61,177** pairs where a suite killed both parent FOMs individually, **0 pairs (`0.00%`)** masked each other—empirically validating the Coupling Effect Hypothesis on post-cutoff Python code.
+
 ### Key Scientific Findings
 
-1. **Gemini Helium Strictly Dominates Gemini 4 Hydrogen:** At identical list pricing (`$1.50/$7.50` live, `$0.75/$3.75` Batch, `thinking_level: "low"`), `gemini-helium` (**73.3%** full-panel / **74.7%** matched Split P, **77.9%** validity, `$1.53/100`) beats `gemini-4-hydrogen` (**67.0%** full / **68.7%** Split P, **71.8%** validity, `$1.63/100`) by **+6.2 pp** overall (**+6.0 pp** on matched Split P) while costing **5.6% less**—replacing `gemini-4-hydrogen` on the Pareto frontier and landing within **1.5 pp** of `gemini-4-neon` (**76.2%**) at **2.65x lower cost**.
-2. **Line Coverage Overstates Test Quality:** Across valid suites (`1,817 / 3,206`), budget models routinely cover 94–98% of lines while leaving 9–11% of mutants alive (`gemini-3.5-flash-lite`: **10.6 pp** gap; `gemini-3.1-flash-lite`: **9.7 pp** gap; `gemini-3.6-flash`: **8.7 pp** gap). Across all **36,973** graded mutants, the hardest mutation operators to kill are **CRP** (Constant Replacement: **78.3%**) and **ROR** (Relational Boundary `>`/`>=`: **81.5%**), compared to **NEG** (**96.3%**) and **OBO** (**100.0%**).
-3. **Contamination Audit (Difference-in-Differences, Split C vs. Split P under Split O Obfuscation):**
+1. **Overthinking Degrades Single-Shot Validity While Tightening Valid-Suite Assertion Strength:** Across all three flagship models (`gemini-4-neon`, `gemini-helium`, `gemini-4-hydrogen`), scaling `thinking_level` from `low → medium → high` multiplies reasoning tokens by **3.9x–6.9x** and Batch cost by **2.1x–2.5x**, yet **monotonically lowers unconditional kill rate** (**-5.0 to -14.1 pp**) because longer reasoning chains generate larger, more intricate test suites that fail the 3x unmutated validity gate more often (**-5.6 to -14.5 pp** validity drop). Conditional on passing the validity gate, however, `high` thinking consistently shrinks the coverage–mutation gap (`gemini-helium`: `4.5 → 2.8 → 2.5 pp`; `gemini-4-hydrogen`: `4.3 → 3.8 → 3.3 pp`; `gemini-4-neon`: `3.6 → 3.0 pp`), with `gemini-helium@medium` reaching **96.0%** valid-suite kill rate. For single-shot test generation without execution-feedback self-repair, `thinking_level: "low"` strictly dominates `medium` and `high`.
+2. **Gemini Helium Strictly Dominates Gemini 4 Hydrogen:** At identical list pricing (`$1.50/$7.50` live, `$0.75/$3.75` Batch, `thinking_level: "low"`), `gemini-helium` (**73.3%** full-panel / **74.7%** matched Split P, **77.9%** validity, `$1.53/100`) beats `gemini-4-hydrogen` (**67.0%** full / **68.7%** Split P, **71.8%** validity, `$1.63/100`) by **+6.2 pp** overall (**+6.0 pp** on matched Split P) while costing **5.6% less**—replacing `gemini-4-hydrogen` on the Pareto frontier and landing within **1.5 pp** of `gemini-4-neon` (**76.2%**) at **2.65x lower cost**.
+3. **Line Coverage Overstates Test Quality:** Across valid suites (`2,214 / 3,746`), budget models routinely cover 94–98% of lines while leaving 9–11% of mutants alive (`gemini-3.5-flash-lite`: **10.6 pp** gap; `gemini-3.1-flash-lite`: **9.7 pp** gap; `gemini-3.6-flash`: **8.7 pp** gap). Across all **44,763** graded mutants, the hardest mutation operators to kill are **CRP** (Constant Replacement: **80.0%**) and **ROR** (Relational Boundary `>`/`>=`: **82.0%**), compared to **NEG** (**96.1%**) and **OBO** (**98.7%**).
+4. **Contamination Audit (Difference-in-Differences, Split C vs. Split P under Split O Obfuscation):**
 
 | Model | Split C Drop (`orig - obf`, `n=70`) | Split P Drop (`orig - obf`, `n=75`) | DiD $\Delta$ (`C_drop - P_drop`) | 95% Clustered CI |
 | :--- | :---: | :---: | :---: | :---: |
@@ -62,24 +88,24 @@ Line coverage is easy to game: a test suite can execute 95% of lines with weak a
 
 Identifier obfuscation and docstring removal reduce kill rates by 7–21 pp across both pre- and post-cutoff packages, while none of the four full-panel models exhibits a statistically significant positive pre-cutoff memorization DiD.
 
-4. **Anytime-Valid Sequential Early Stopping (Empirical-Bernstein Confidence Sequences, $\alpha = 0.05$):**
+5. **Anytime-Valid Sequential Early Stopping (Empirical-Bernstein Confidence Sequences, $\alpha = 0.05$):**
    - `gemini-helium` vs `gemini-3.1-flash-lite`: statistically separated at `68 / 426` tasks (**84.0% API calls saved**).
    - `gemini-helium` vs `gemini-3.8-flash`: statistically separated at `87 / 426` tasks (**79.6% API calls saved**).
    - `gemini-helium` vs `gemini-4-hydrogen`: statistically separated at `380 / 426` tasks (**10.8% API calls saved**).
    - `gemini-4-neon` vs `gemini-3.1-flash-lite`: statistically separated at `47 / 150` tasks (**68.7% API calls saved**).
    - `gemini-3.8-flash` vs `gemini-3.1-flash-lite`: statistically separated at `312 / 426` tasks (**26.8% API calls saved**).
-5. **Cost-Aware Routing (Package-Grouped 5-Fold CV, $\epsilon = 0.02$):** A 5-feature AST ridge router (`LOC`, cyclomatic complexity, params, branches, loops) achieves **76.9%** mean kill rate matching the new best single full-panel model (`gemini-helium`, **76.9%** on the 281 unobfuscated tasks; routing 267/281 tasks to `gemini-helium` and 14/281 to `gemini-4-hydrogen`).
+6. **Cost-Aware Routing (Package-Grouped 5-Fold CV, $\epsilon = 0.02$):** A 5-feature AST ridge router (`LOC`, cyclomatic complexity, params, branches, loops) achieves **76.9%** mean kill rate matching the new best single full-panel model (`gemini-helium`, **76.9%** on the 281 unobfuscated tasks; routing 267/281 tasks to `gemini-helium` and 14/281 to `gemini-4-hydrogen`).
 
 ---
 
 ## Load Dataset from Hugging Face Hub
 
-The complete `v1.2.0` dataset (`3,206` graded execution rows across 9 models + `426` task variants) is hosted in Apache Parquet format at [https://huggingface.co/datasets/ishaanseth/mutantbench](https://huggingface.co/datasets/ishaanseth/mutantbench):
+The complete `v1.4.0` dataset (`3,746` graded execution rows across 9 models / 15 thinking configurations + `426` task variants + `exhaustive_report.json`) is hosted in Apache Parquet format at [https://huggingface.co/datasets/ishaanseth/mutantbench](https://huggingface.co/datasets/ishaanseth/mutantbench):
 
 ```python
 from datasets import load_dataset
 
-# Per-suite mutation grading results (3,206 rows across 9 Gemini models)
+# Per-suite mutation grading results (3,746 rows across 15 model/thinking configs)
 executions = load_dataset("ishaanseth/mutantbench", "executions", split="train")
 
 # Task variant definitions across Split P, Split C, and Split O (426 rows)
@@ -95,9 +121,9 @@ print(executions[0])
 
 | Resource Pool | Budget Cap | Actual Measured Usage | Idle Cost |
 | :--- | :---: | :---: | :---: |
-| **Gemini API Credits** | $36.00 hard cap (inside $70 pool) | **$32.16** total (dev + pilots + 3,206 Batch suites across 9 models; **16.2%** overall implicit cache hit ratio, peaking at **58.2%**) | $0.00/mo |
+| **Gemini API Credits** | $58.50 hard cap (inside $70 pool) | **$58.17** total (dev + pilots + 3,746 Batch suites across 15 model/thinking configs) | $0.00/mo |
 | **BigQuery Public Discovery** | 15 GB dry-run cap (inside 1 TB/mo free tier) | **2.29 GB** scanned | $0.00/mo |
-| **GCP Compute + Cloud Build** | $100 gross target (inside $300 Welcome credit) | 2 Cloud Builds (`2m04s` + `28s`) + 4 ephemeral `c2d-highcpu-8` Spot runs (`21m` + `117m` + `23m` + `31m`, `~$0.28` Spot) | **$0.00/hr** (`0` VMs, `0` disks, no Cloud NAT) |
+| **GCP Compute + Cloud Run + Cloud Build** | $100 gross target (inside $300 Welcome credit) | 3 Cloud Builds + ephemeral `c2d-highcpu-8` & `c2d-highcpu-32` Spot runs + 160-vCPU `mb-exhaustive-v14` Cloud Run Job (`43m 41s`, `110,216` mutants) | **$0.00/hr** (`0` VMs, `0` disks, `0` Cloud Run Jobs, no Cloud NAT) |
 
 ---
 

@@ -30,6 +30,11 @@ def default_repo_root() -> Path:
     return candidate
 
 
+def base_model_id(model: str) -> str:
+    """Strip optional `@thinking_level` alias suffix to obtain the canonical API model ID."""
+    return model.split("@", 1)[0]
+
+
 def parse_utc(value: str | datetime) -> datetime:
     """Parse an ISO-8601 timestamp into timezone-aware UTC datetime."""
     if isinstance(value, datetime):

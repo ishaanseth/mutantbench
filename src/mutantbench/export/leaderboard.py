@@ -18,6 +18,8 @@ class LeaderboardRow:
     validity_rate: float
     contamination_did: float | None
     cost_per_100_tasks_usd: float
+    base_model: str = ""
+    is_thinking_variant: bool = False
     n_executions: int = 0
     n_valid: int = 0
     scope_label: str = ""
@@ -67,6 +69,8 @@ def export_leaderboard_from_analysis(analysis_report_path: Path, output_path: Pa
         rows.append(
             LeaderboardRow(
                 model=model,
+                base_model=str(item.get("base_model") or model.split("@", 1)[0]),
+                is_thinking_variant=bool(item.get("is_thinking_variant", "@" in model)),
                 n_executions=int(item.get("n_executions", 0)),
                 n_valid=int(item.get("n_valid", 0)),
                 scope_label=str(item.get("scope_label", "")),
@@ -123,12 +127,20 @@ def export_leaderboard_from_analysis(analysis_report_path: Path, output_path: Pa
         )
     write_leaderboard_json(rows, output_path)
 
+    exhaustive_study = data.get("exhaustive_study")
+    if exhaustive_study is None:
+        exhaustive_path = analysis_report_path.parent / "exhaustive_report.json"
+        if exhaustive_path.is_file():
+            exhaustive_study = json.loads(exhaustive_path.read_text(encoding="utf-8"))
+
     summary_payload: dict[str, Any] = {
         "corpus": data.get("corpus"),
         "pareto_frontier": data.get("pareto_frontier", []),
         "contamination": contamination_map,
         "sequential_comparisons": data.get("sequential_comparisons", {}),
         "router": data.get("router"),
+        "thinking_scaling": data.get("thinking_scaling"),
+        "exhaustive_study": exhaustive_study,
         "runtime_stats": data.get("runtime_stats", {}),
     }
     summary_path = output_path.parent / "analysis_summary.json"

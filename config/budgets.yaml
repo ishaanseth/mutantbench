@@ -1,6 +1,6 @@
 gemini:
-  pool_total_usd: 70.0
-  mutantbench_cap_usd: 36.0
+  pool_total_usd: 80.0
+  mutantbench_cap_usd: 58.5
   pit_alpha_cap_usd: 30.0
   reserve_usd: 4.0
   dev_live_cap_usd: 3.0

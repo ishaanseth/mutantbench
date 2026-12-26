@@ -118,7 +118,7 @@ configs:
         path: data/variants/train-00000-of-00001.parquet
 ---
 
-# MutantBench Dataset (`v1.2.0`)
+# MutantBench Dataset (`v1.4.0`)
 
 **MutantBench** is a contamination-controlled benchmark for grading LLM-written Python
 unit tests by function-scoped **`libcst` mutation kill rate** inside hardened
@@ -152,7 +152,7 @@ variants = load_dataset("{repo_id}", "variants", split="train")
 print(variants[0]["variant_id"], variants[0]["split"])
 ```
 
-## Leaderboard Summary (`v1.2.0`, Batch API)
+## Leaderboard Summary (`v1.4.0`, Batch API — 9 Models / 15 Thinking Configs)
 
 {table_md}
 
@@ -160,9 +160,11 @@ print(variants[0]["variant_id"], variants[0]["split"])
 evaluated suites (scoring invalid/flaky suites as `0.0%`). `gemini-4-carbon` was
 evaluated on a package-stratified `n=50` Split P spot-check subset; `gemini-4-neon`,
 `gemini-3.7-flash`, `gemini-3.6-flash`, and `gemini-3.5-flash-lite` on a
-package-stratified `n=150` Split P subset; and `gemini-helium`, `gemini-4-hydrogen`,
+package-stratified `n=150` Split P subset; `gemini-helium`, `gemini-4-hydrogen`,
 `gemini-3.8-flash`, and `gemini-3.1-flash-lite` (`k=3`) across all `426` (`P + C + O`)
-variants. All 95% CIs use package-clustered bootstrap resampling (2,000 replicates).*
+variants; and the six `@medium` / `@high` thinking-effort configurations across the
+uniform `n=90` matched Split P cohort. All 95% CIs use package-clustered bootstrap
+resampling (2,000 replicates).*
 
 ## Schema
 
@@ -240,6 +242,9 @@ def publish_dataset_to_hf_hub(
         shutil.copy2(exec_pq, stage / "data" / "executions" / "train-00000-of-00001.parquet")
         shutil.copy2(var_pq, stage / "data" / "variants" / "train-00000-of-00001.parquet")
         shutil.copy2(analysis_report_path, stage / "analysis_report.json")
+        exhaustive_report_path = analysis_report_path.parent / "exhaustive_report.json"
+        if exhaustive_report_path.is_file():
+            shutil.copy2(exhaustive_report_path, stage / "exhaustive_report.json")
         if site_leaderboard_path.is_file():
             shutil.copy2(site_leaderboard_path, stage / "leaderboard.json")
         (stage / "README.md").write_text(card_md, encoding="utf-8")

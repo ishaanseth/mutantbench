@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MutantBench v1.2.0 — Contamination-Controlled Mutation Testing Benchmark</title>
+  <title>MutantBench v1.4.0 — Contamination-Controlled Mutation Testing Benchmark</title>
   <meta name="description" content="Contamination-controlled ML benchmark grading LLM-written Python unit tests by function-scoped libcst mutation kill rate across post-cutoff PyPI packages." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,12 +30,14 @@
     <header class="masthead">
       <a class="masthead-brand" href="#top" id="top">
         <span class="masthead-title">MutantBench</span>
-        <span class="masthead-version">v1.2.0</span>
+        <span class="masthead-version">v1.4.0</span>
       </a>
       <nav class="masthead-nav" aria-label="Primary navigation">
         <a href="#leaderboard-section">Leaderboard</a>
         <a href="#figures">Figures</a>
         <a href="#contamination">Contamination</a>
+        <a href="#thinking-scaling">Thinking</a>
+        <a href="#exhaustive">Exhaustive</a>
         <a href="#methodology">Methodology</a>
         <a href="#cite">Cite</a>
         <span class="nav-sep" aria-hidden="true"></span>
@@ -64,11 +66,11 @@
         </div>
 
         <aside class="study-ledger-wrap" aria-label="Benchmark study ledger">
-          <p class="study-ledger-heading">Study Ledger &middot; v1.2.0</p>
+          <p class="study-ledger-heading">Study Ledger &middot; v1.4.0</p>
           <dl class="study-ledger" id="study-ledger">
             <div class="study-ledger-row">
-              <dt>Models</dt>
-              <dd data-ledger="models">9 (Gemini 3.1&ndash;4 + Helium)</dd>
+              <dt>Models / Configs</dt>
+              <dd data-ledger="models">9 Models &middot; 15 Configs</dd>
             </div>
             <div class="study-ledger-row">
               <dt>Packages</dt>
@@ -80,11 +82,11 @@
             </div>
             <div class="study-ledger-row">
               <dt>Suites Graded</dt>
-              <dd data-ledger="suites">3,206</dd>
+              <dd data-ledger="suites">3,746</dd>
             </div>
             <div class="study-ledger-row">
               <dt>Mutants Executed</dt>
-              <dd data-ledger="mutants">36,973</dd>
+              <dd data-ledger="mutants">44,763</dd>
             </div>
             <div class="study-ledger-row">
               <dt>Post-Cutoff Boundary</dt>
@@ -104,13 +106,23 @@
               Unconditional means across all 3,206 graded suites; invalid or flaky suites are scored as 0.0%. Switch to valid-suite conditioning to inspect the coverage&ndash;mutation gap directly.
             </p>
           </div>
-          <div class="view-toggle" role="group" aria-label="Leaderboard metric view">
-            <button type="button" id="toggle-unconditional" data-view="unconditional" aria-pressed="true">
-              Unconditional (All 3,206)
-            </button>
-            <button type="button" id="toggle-valid" data-view="valid" aria-pressed="false">
-              Valid Suites (1,817 / 3,206)
-            </button>
+          <div class="table-controls">
+            <div class="panel-toggle" role="group" aria-label="Model panel scope">
+              <button type="button" id="toggle-panel-main" data-panel="main" aria-pressed="true">
+                Main Panel (9)
+              </button>
+              <button type="button" id="toggle-panel-all" data-panel="all" aria-pressed="false">
+                All Configs (15)
+              </button>
+            </div>
+            <div class="view-toggle" role="group" aria-label="Leaderboard metric view">
+              <button type="button" id="toggle-unconditional" data-view="unconditional" aria-pressed="true">
+                Unconditional (All 3,746)
+              </button>
+              <button type="button" id="toggle-valid" data-view="valid" aria-pressed="false">
+                Valid Suites (2,214 / 3,746)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -177,7 +189,7 @@
             </thead>
             <tbody id="leaderboard-tbody">
               <tr>
-                <td colspan="7" class="mono">Loading verified v1.2.0 benchmark data&hellip;</td>
+                <td colspan="7" class="mono">Loading verified v1.4.0 benchmark data&hellip;</td>
               </tr>
             </tbody>
           </table>
@@ -185,13 +197,13 @@
 
         <ol class="table-footnotes">
           <li>
-            <strong>Panel scope &amp; thinking configuration:</strong> All runs used the Gemini Batch API with low thinking effort (overriding gemini-helium&rsquo;s high default), except gemini-3.5-flash-lite (superscript 2), which ran with minimal thinking effort to cap thinking-token spend. Gemini-4-carbon (superscript 1) was evaluated on a package-stratified 50-variant Split P spot-check subset; gemini-4-neon, gemini-3.7-flash, gemini-3.6-flash, and gemini-3.5-flash-lite on the matched 150-variant Split P subset; gemini-helium, gemini-4-hydrogen, and gemini-3.8-flash across all 426 variants (Splits P, C, and O); and gemini-3.1-flash-lite (superscript 3) with three independent samples per variant across all 426 variants (1,278 suites).
+            <strong>Panel scope &amp; thinking configuration:</strong> The Main Panel compares nine Gemini models under matched low thinking effort (overriding gemini-helium&rsquo;s high default), except gemini-3.5-flash-lite (superscript 2), which ran with minimal thinking effort. Toggle <em>All Configs (15)</em> to include the six medium/high thinking-effort runs (n = 90 uniform Split P). Gemini-4-carbon (superscript 1) was evaluated on a package-stratified 50-variant Split P spot-check subset; gemini-4-neon, gemini-3.7-flash, gemini-3.6-flash, and gemini-3.5-flash-lite on the matched 150-variant Split P subset; gemini-helium, gemini-4-hydrogen, and gemini-3.8-flash across all 426 variants (Splits P, C, and O); and gemini-3.1-flash-lite (superscript 3) with three independent samples per variant across all 426 variants (1,278 suites).
           </li>
           <li>
-            <strong>Unconditional vs. valid-suite conditioning:</strong> In unconditional mode, suites failing syntax parsing, import resolution, or the three-run unmutated flakiness gate receive 0.0% kill rate and 0.0% line coverage. Conditional on passing the validity gate (1,817 of 3,206 suites), the Coverage&ndash;Mutation Gap column reports line coverage minus mutation kill rate in percentage points.
+            <strong>Unconditional vs. valid-suite conditioning:</strong> In unconditional mode, suites failing syntax parsing, import resolution, or the three-run unmutated flakiness gate receive 0.0% kill rate and 0.0% line coverage. Conditional on passing the validity gate (2,214 of 3,746 suites across all 15 configurations), the Coverage&ndash;Mutation Gap column reports line coverage minus mutation kill rate in percentage points.
           </li>
           <li>
-            <strong>Statistical uncertainty &amp; Pareto frontier:</strong> All 95% confidence intervals use 2,000-replicate package-clustered bootstrap resampling so functions within the same repository do not inflate precision. Square Pareto markers denote models not cost-quality dominated on unconditional kill rate and Batch API cost per 100 tasks.
+            <strong>Statistical uncertainty &amp; Pareto frontier:</strong> All 95% confidence intervals use 2,000-replicate package-clustered bootstrap resampling so functions within the same repository do not inflate precision. Square Pareto markers denote models not cost-quality dominated on unconditional kill rate and Batch API cost per 100 tasks within the active panel.
           </li>
         </ol>
       </section>
@@ -203,7 +215,7 @@
             <p class="section-label">Empirical Analysis</p>
             <h2 id="figures-heading">Scaling, Coverage Gaps, and Fault Survival</h2>
             <p class="section-lead">
-              All figures render directly from the exported v1.2.0 benchmark artifacts with interactive keyboard and pointer inspection.
+              All figures render directly from the exported v1.4.0 benchmark artifacts with interactive keyboard and pointer inspection.
             </p>
           </div>
         </div>
@@ -277,6 +289,64 @@
         </figure>
       </section>
 
+      <!-- Figure 4: Test-Time Compute Scaling (3 x 3 Thinking-Effort Study) -->
+      <section class="section" id="thinking-scaling" aria-labelledby="thinking-heading">
+        <div class="section-header">
+          <div class="section-heading-group">
+            <p class="section-label">Figure 4 &amp; Table 3 &middot; Test-Time Compute Scaling</p>
+            <h2 id="thinking-heading">Thinking-Effort Scaling Across Three Flagship Models</h2>
+            <p class="section-lead">
+              Uniform 3 &times; 3 factorial evaluation (low, medium, high thinking effort) on the exact same n = 90 post-cutoff Split P tasks across gemini-helium, gemini-4-hydrogen, and gemini-4-neon.
+            </p>
+          </div>
+        </div>
+
+        <figure class="figure-block figure-first" id="figure-4">
+          <div class="figure-grid-two">
+            <div>
+              <p class="subpanel-title">Panel A &middot; Cost&ndash;Quality Trajectories (low &rarr; medium &rarr; high, n = 90)</p>
+              <div class="figure-stage" id="fig4-container"></div>
+              <figcaption class="figure-caption">
+                <strong>Reading Figure 4.</strong> Increasing thinking effort from low to medium and high multiplies reasoning tokens by 3.9&times;&ndash;6.9&times; and Batch cost by 2.1&times;&ndash;2.5&times;, yet monotonically lowers unconditional mutation kill rate across all three models (&minus;5.0 to &minus;14.1 pp) due to higher single-shot suite validity failures. Conditional on passing the 3&times; flakiness gate, however, higher thinking consistently tightens the coverage&ndash;mutation gap (down to 2.5 pp on gemini-helium@high and 96.0% valid kill rate on gemini-helium@medium).
+              </figcaption>
+            </div>
+            <div>
+              <p class="subpanel-title">Table 3 &middot; Matched 3 &times; 3 Matrix (n = 90 Post-Cutoff Split P)</p>
+              <div id="thinking-matrix-panel"></div>
+            </div>
+          </div>
+        </figure>
+      </section>
+
+      <!-- Figure 5: Exhaustive FOM + Coupled SOM + Dynamic Subsumption Study -->
+      <section class="section" id="exhaustive" aria-labelledby="exhaustive-heading">
+        <div class="section-header">
+          <div class="section-heading-group">
+            <p class="section-label">Figure 5 &amp; Table 4 &middot; Exhaustive Mutation &amp; Subsumption</p>
+            <h2 id="exhaustive-heading">Exhaustive Fidelity, Subsumption Dominators, and Fault Coupling</h2>
+            <p class="section-lead">
+              110,216 exhaustive first-order (38,530) and coupled second-order (71,686) mutant executions across 269 unobfuscated functions and all 15 configurations, graded on a 160-vCPU Cloud Run Jobs fan-out.
+            </p>
+          </div>
+        </div>
+
+        <figure class="figure-block figure-first" id="figure-5">
+          <div class="figure-grid-two">
+            <div>
+              <p class="subpanel-title">Panel A &middot; Exhaustive FOM vs. Coupled SOM Kill Rate (15 Configs)</p>
+              <div class="figure-stage" id="fig5-container"></div>
+              <figcaption class="figure-caption">
+                <strong>Reading Figure 5.</strong> Stratified 40-mutant sampling reproduces exhaustive FOM kill rates across all 15 configurations with Spearman &rho; = 0.993, Pearson r = 0.9998, and 0.06 pp MAE. Coupled second-order mutants (filled circles) are killed at 97.3% overall, with 0.00% fault masking across 61,177 both-parents-killed pairs.
+              </figcaption>
+            </div>
+            <div>
+              <p class="subpanel-title">Table 4 &middot; Subsumption Dominators &amp; Equivalent-Mutant Bounds</p>
+              <div id="exhaustive-ledger-panel"></div>
+            </div>
+          </div>
+        </figure>
+      </section>
+
       <!-- 5. Compact Methodology -->
       <section class="section" id="methodology" aria-labelledby="methodology-heading">
         <div class="section-header">
@@ -324,17 +394,17 @@
   author       = {Seth, Ishaan},
   year         = {2026},
   month        = dec,
-  version      = {1.2.0},
+  version      = {1.4.0},
   publisher    = {GitHub and Hugging Face Hub},
   url          = {https://github.com/ishaanseth/mutantbench},
   note         = {Dataset: https://huggingface.co/datasets/ishaanseth/mutantbench}
 }</pre>
       <div class="footer-bar">
-        <span>MutantBench v1.2.0 &middot; Apache-2.0 License &middot; Data exported directly from verified GCP and Gemini Batch API runs.</span>
+        <span>MutantBench v1.4.0 &middot; Apache-2.0 License &middot; Data exported directly from verified GCP and Gemini Batch API runs.</span>
         <div class="footer-links">
           <a href="https://github.com/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
           <a href="https://huggingface.co/datasets/ishaanseth/mutantbench" target="_blank" rel="noopener noreferrer">Hugging Face Dataset</a>
-          <a href="./leaderboard.json">Raw JSON (v1.2.0)</a>
+          <a href="./leaderboard.json">Raw JSON (v1.4.0)</a>
           <a href="./analysis_summary.json">Analysis Summary JSON</a>
         </div>
       </div>

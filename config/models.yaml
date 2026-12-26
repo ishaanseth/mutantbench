@@ -114,3 +114,69 @@ panel:
     thinking_level: "low"
     expected_thinking_tokens: 1024
     max_output_tokens: 4096
+
+  gemini-helium@medium:
+    published_cutoff: "2026-03-31"
+    ga_date: "2026-12-19"
+    samples_k: 1
+    variants: 90
+    splits: ["P_stratified"]
+    thinking_budget: null
+    thinking_level: "medium"
+    expected_thinking_tokens: 1800
+    max_output_tokens: 8192
+
+  gemini-helium@high:
+    published_cutoff: "2026-03-31"
+    ga_date: "2026-12-19"
+    samples_k: 1
+    variants: 90
+    splits: ["P_stratified"]
+    thinking_budget: null
+    thinking_level: "high"
+    expected_thinking_tokens: 3400
+    max_output_tokens: 16384
+
+  gemini-4-hydrogen@medium:
+    published_cutoff: null
+    ga_date: "2026-11-10"
+    samples_k: 1
+    variants: 90
+    splits: ["P_stratified"]
+    thinking_budget: null
+    thinking_level: "medium"
+    expected_thinking_tokens: 2450
+    max_output_tokens: 8192
+
+  gemini-4-hydrogen@high:
+    published_cutoff: null
+    ga_date: "2026-11-10"
+    samples_k: 1
+    variants: 90
+    splits: ["P_stratified"]
+    thinking_budget: null
+    thinking_level: "high"
+    expected_thinking_tokens: 3250
+    max_output_tokens: 16384
+
+  gemini-4-neon@medium:
+    published_cutoff: null
+    ga_date: "2026-11-10"
+    samples_k: 1
+    variants: 90
+    splits: ["P_stratified"]
+    thinking_budget: null
+    thinking_level: "medium"
+    expected_thinking_tokens: 4100
+    max_output_tokens: 8192
+
+  gemini-4-neon@high:
+    published_cutoff: null
+    ga_date: "2026-11-10"
+    samples_k: 1
+    variants: 90
+    splits: ["P_stratified"]
+    thinking_budget: null
+    thinking_level: "high"
+    expected_thinking_tokens: 6900
+    max_output_tokens: 16384

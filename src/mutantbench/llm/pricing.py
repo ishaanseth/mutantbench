@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from mutantbench.config import ModelPricingSpec, PricingConfig, RateWindow, parse_utc
+from mutantbench.config import (
+    ModelPricingSpec,
+    PricingConfig,
+    RateWindow,
+    base_model_id,
+    parse_utc,
+)
 
 CallMode = Literal["batch", "live"]
 
@@ -22,9 +28,12 @@ class EffectiveRates:
 
 
 def resolve_model_spec(pricing_cfg: PricingConfig, model: str) -> ModelPricingSpec:
-    if model not in pricing_cfg.models:
-        raise KeyError(f"Unknown model in pricing config: {model}")
-    return pricing_cfg.models[model]
+    if model in pricing_cfg.models:
+        return pricing_cfg.models[model]
+    base = base_model_id(model)
+    if base in pricing_cfg.models:
+        return pricing_cfg.models[base]
+    raise KeyError(f"Unknown model in pricing config: {model}")
 
 
 def resolve_model_window(

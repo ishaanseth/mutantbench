@@ -238,6 +238,20 @@ def test_batch_jsonl_sorts_by_package_and_emits_clean_gen_config(tmp_path: Path)
         prompts[0], model="gemini-helium", max_output_tokens=4096, thinking_level="low"
     )
     assert rec_he["request"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "LOW"}
+    rec_he_med = build_batch_record(
+        prompts[0], model="gemini-helium@medium", max_output_tokens=8192, thinking_level="medium"
+    )
+    assert rec_he_med["request"]["generationConfig"] == {
+        "maxOutputTokens": 8192,
+        "thinkingConfig": {"thinkingLevel": "MEDIUM"},
+    }
+    rec_neon_hi = build_batch_record(
+        prompts[0], model="gemini-4-neon@high", max_output_tokens=16384, thinking_level="high"
+    )
+    assert rec_neon_hi["request"]["generationConfig"] == {
+        "maxOutputTokens": 16384,
+        "thinkingConfig": {"thinkingLevel": "HIGH"},
+    }
 
 
 def test_extract_python_code_handles_unclosed_fence_and_truncated_tail() -> None:

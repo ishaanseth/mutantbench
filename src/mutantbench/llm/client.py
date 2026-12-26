@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
 
-from mutantbench.config import BudgetsConfig, ModelsConfig, PricingConfig
+from mutantbench.config import BudgetsConfig, ModelsConfig, PricingConfig, base_model_id
 from mutantbench.llm.guard import BudgetGuard
 from mutantbench.llm.ledger import CallPurpose, SQLiteLedger
 from mutantbench.llm.pricing import compute_cost_usd
@@ -22,7 +22,7 @@ VALID_THINKING_LEVELS_WITH_MINIMAL = frozenset({"minimal", "low", "medium", "hig
 
 
 def is_gemini_3_or_4(model: str) -> bool:
-    return model.startswith(("gemini-3", "gemini-4", "gemini-helium"))
+    return base_model_id(model).startswith(("gemini-3", "gemini-4", "gemini-helium"))
 
 
 def validate_model_generation_params(
@@ -54,7 +54,7 @@ def validate_model_generation_params(
             normalized = thinking_level.strip().lower()
             allowed = (
                 VALID_THINKING_LEVELS_WITH_MINIMAL
-                if model in MINIMAL_ALLOWED_MODELS
+                if base_model_id(model) in MINIMAL_ALLOWED_MODELS
                 else VALID_THINKING_LEVELS_STANDARD
             )
             if normalized not in allowed:
@@ -146,7 +146,9 @@ class GoogleGenAITransport:
         elif eff_budget is not None:
             cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=eff_budget)
         config = types.GenerateContentConfig(**cfg_kwargs)
-        return self._client.models.generate_content(model=model, contents=contents, config=config)
+        return self._client.models.generate_content(
+            model=base_model_id(model), contents=contents, config=config
+        )
 
 
 def _is_access_restricted_error(exc: Exception) -> bool:

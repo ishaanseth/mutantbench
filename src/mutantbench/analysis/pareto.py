@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import sqlite3
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -16,7 +17,7 @@ from mutantbench.analysis.contamination import (
 )
 from mutantbench.analysis.router import evaluate_cost_aware_router, extract_router_features
 from mutantbench.analysis.sequential import anytime_valid_paired_cs
-from mutantbench.config import ModelsConfig, load_models_config
+from mutantbench.config import ModelsConfig, base_model_id, load_models_config
 from mutantbench.obfuscate.variants import TaskVariant, load_task_variants
 
 
@@ -55,6 +56,7 @@ def analyze_executions_jsonl(
     generations_jsonl_path: Path | None = None,
     variants_manifest_path: Path | None = None,
     mutant_results_jsonl_path: Path | None = None,
+    ledger_db_path: Path | None = None,
     n_boot: int = 2000,
     seed: int = 42,
 ) -> dict[str, Any]:
@@ -201,6 +203,8 @@ def analyze_executions_jsonl(
         leaderboard.append(
             {
                 "model": model,
+                "base_model": base_model_id(model),
+                "is_thinking_variant": "@" in model,
                 "n_executions": len(mrows),
                 "n_valid": n_valid,
                 "scope_label": scope_label,
@@ -373,6 +377,122 @@ def analyze_executions_jsonl(
             ),
         }
 
+    # Compute matched 3x3 thinking-effort scaling matrix if any `@medium`/`@high` aliases exist
+    ledger_tokens_by_model: dict[str, tuple[float, float]] = {}
+    resolved_ledger = ledger_db_path
+    if resolved_ledger is None:
+        cand_ledger = executions_jsonl_path.parent.parent / "ledger.sqlite3"
+        if cand_ledger.is_file():
+            resolved_ledger = cand_ledger
+    if resolved_ledger is not None and resolved_ledger.is_file():
+        try:
+            conn = sqlite3.connect(str(resolved_ledger))
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT model, AVG(thoughts_tokens), AVG(candidates_tokens)
+                FROM llm_ledger
+                WHERE mode = 'batch' AND status = 'succeeded'
+                GROUP BY model
+                """
+            )
+            for m_name, avg_th, avg_cand in cur.fetchall():
+                ledger_tokens_by_model[str(m_name)] = (
+                    round(float(avg_th or 0.0), 1),
+                    round(float(avg_cand or 0.0), 1),
+                )
+            conn.close()
+        except sqlite3.Error:
+            pass
+
+    thinking_scaling: dict[str, Any] | None = None
+    alias_bases = sorted({base_model_id(m) for m in by_model if "@" in m})
+    if alias_bases:
+        family_models: list[str] = []
+        for bm in alias_bases:
+            for cand_m in (bm, f"{bm}@minimal", f"{bm}@medium", f"{bm}@high"):
+                if cand_m in by_model:
+                    family_models.append(cand_m)
+        shared_vids_sets = [
+            set(scores_by_model_variant[m].keys())
+            for m in family_models
+            if scores_by_model_variant[m]
+        ]
+        shared_vids = set.intersection(*shared_vids_sets) if shared_vids_sets else set()
+        if variants_by_id:
+            shared_vids = {
+                vid
+                for vid in shared_vids
+                if vid in variants_by_id and not variants_by_id[vid].obfuscated
+            }
+        if len(shared_vids) >= 5:
+            ts_rows: list[dict[str, Any]] = []
+            level_order = {"minimal": 0, "low": 1, "medium": 2, "high": 3}
+            for bm in alias_bases:
+                for cand_m in (bm, f"{bm}@minimal", f"{bm}@medium", f"{bm}@high"):
+                    if cand_m not in by_model:
+                        continue
+                    sub_rows = [
+                        r
+                        for r in by_model[cand_m]
+                        if str(
+                            r.get("variant_id")
+                            or gen_to_variant.get(str(r.get("generation_id", "")), "")
+                        )
+                        in shared_vids
+                    ]
+                    if not sub_rows:
+                        continue
+                    sub_pairs = [
+                        (str(r["task_id"]).split("==", 1)[0], float(r["raw_kill_rate"]))
+                        for r in sub_rows
+                    ]
+                    sub_ci = package_clustered_bootstrap_ci(sub_pairs, n_boot=n_boot, seed=seed)
+                    sub_lc = sum(float(r["line_coverage"]) for r in sub_rows) / len(sub_rows)
+                    sub_valid = [r for r in sub_rows if r.get("valid")]
+                    sub_vr = len(sub_valid) / len(sub_rows)
+                    if sub_valid:
+                        sv_kill = sum(float(r["raw_kill_rate"]) for r in sub_valid) / len(sub_valid)
+                        sv_cov = sum(float(r["line_coverage"]) for r in sub_valid) / len(sub_valid)
+                        sv_gap = sv_cov - sv_kill
+                    else:
+                        sv_kill = sv_cov = sv_gap = 0.0
+                    lvl = cand_m.split("@", 1)[1] if "@" in cand_m else "low"
+                    if "@" not in cand_m and models_cfg is not None:
+                        sp = models_cfg.panel.get(cand_m)
+                        if sp is not None and sp.thinking_level:
+                            lvl = sp.thinking_level
+                    avg_th, avg_cand = ledger_tokens_by_model.get(cand_m, (0.0, 0.0))
+                    ts_rows.append(
+                        {
+                            "base_model": bm,
+                            "model": cand_m,
+                            "thinking_level": lvl,
+                            "level_rank": level_order.get(lvl, 1),
+                            "n_matched": len(sub_rows),
+                            "n_valid": len(sub_valid),
+                            "kill_rate": sub_ci.mean,
+                            "ci_low": sub_ci.low,
+                            "ci_high": sub_ci.high,
+                            "line_coverage": round(sub_lc, 6),
+                            "validity_rate": round(sub_vr, 6),
+                            "valid_kill_rate": round(sv_kill, 6),
+                            "valid_line_coverage": round(sv_cov, 6),
+                            "valid_coverage_mutation_gap": round(sv_gap, 6),
+                            "avg_thoughts_tokens": avg_th,
+                            "avg_candidates_tokens": avg_cand,
+                            "cost_per_100_tasks_usd": round(
+                                effective_costs.get(cand_m, 0.0) * 100.0, 4
+                            ),
+                        }
+                    )
+            ts_rows.sort(key=lambda item: (item["base_model"], item["level_rank"]))
+            thinking_scaling = {
+                "n_matched": len(shared_vids),
+                "models": alias_bases,
+                "rows": ts_rows,
+            }
+
     report: dict[str, Any] = {
         "corpus": corpus_summary,
         "leaderboard": sorted(leaderboard, key=lambda item: item["kill_rate"], reverse=True),
@@ -380,6 +500,7 @@ def analyze_executions_jsonl(
         "contamination": contamination_reports,
         "sequential_comparisons": sequential_comparisons,
         "router": router_summary,
+        "thinking_scaling": thinking_scaling,
         "runtime_stats": runtime_stats,
     }
     output_report_path.parent.mkdir(parents=True, exist_ok=True)
